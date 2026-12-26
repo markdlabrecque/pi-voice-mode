@@ -5,7 +5,11 @@ export const messages = voicePlugin.messages({
 	en: {
 		start: "Start voice call",
 		end: "End voice call",
-		microphone: "No microphone: allow it for this site, over HTTPS.",
+		insecure: "The browser gives the microphone only over HTTPS or on localhost.",
+		blocked:
+			"Microphone blocked. Allow it from the icon beside the address (or the system's privacy settings), then try again.",
+		noMicrophone: "No microphone found. Connect one, then try again.",
+		microphone: "The microphone didn't start. Another app may be using it.",
 		notConfigured: "The speech service has no token set up.",
 		unavailable: "The speech service can't be reached.",
 		onlyPeople: "Only a person can talk.",
@@ -13,7 +17,11 @@ export const messages = voicePlugin.messages({
 	de: {
 		start: "Sprachanruf starten",
 		end: "Sprachanruf beenden",
-		microphone: "Kein Mikrofon: für diese Seite über HTTPS erlauben.",
+		insecure: "Der Browser gibt das Mikrofon nur über HTTPS oder auf localhost frei.",
+		blocked:
+			"Mikrofon blockiert. Über das Symbol neben der Adresse (oder die Datenschutzeinstellungen des Systems) erlauben und erneut versuchen.",
+		noMicrophone: "Kein Mikrofon gefunden. Eines anschließen und erneut versuchen.",
+		microphone: "Das Mikrofon ist nicht gestartet. Vielleicht nutzt es eine andere App.",
 		notConfigured: "Für den Sprachdienst ist kein Token eingerichtet.",
 		unavailable: "Der Sprachdienst ist nicht erreichbar.",
 		onlyPeople: "Nur eine Person kann sprechen.",

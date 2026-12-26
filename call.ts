@@ -8,7 +8,15 @@ const MIC_RATE = 16_000;
 /** Utterances sent and not yet synthesized, at most (the service holds 32). */
 const IN_FLIGHT = 8;
 
-export type CallProblem = "microphone" | "notConfigured" | "unavailable";
+/** Why `getUserMedia` refused, by the error's name (no `mediaDevices` at all: an insecure page). */
+function microphoneProblem(error: unknown): CallProblem {
+	const name = error instanceof Error ? error.name : "";
+	if (name === "NotAllowedError" || name === "SecurityError") return "blocked";
+	if (name === "NotFoundError" || name === "OverconstrainedError") return "noMicrophone";
+	return "microphone";
+}
+
+export type CallProblem = "insecure" | "blocked" | "noMicrophone" | "microphone" | "notConfigured" | "unavailable";
 
 export type CallEvents = {
 	/** Real words are being said (also just before `said`). */
@@ -40,12 +48,13 @@ export class VoiceCall {
 
 	/** Opens the microphone, then the socket at `address` (asked late: it is good for a minute). */
 	async start(address: () => Promise<string>): Promise<void> {
+		if (navigator.mediaDevices === undefined) return this.#fail("insecure");
 		try {
 			this.#mic = await navigator.mediaDevices.getUserMedia({
 				audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1 },
 			});
-		} catch {
-			return this.#fail("microphone");
+		} catch (error) {
+			return this.#fail(microphoneProblem(error));
 		}
 		if (this.#closed) return this.#release();
 		let path: string;

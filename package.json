@@ -1,6 +1,6 @@
 {
 	"name": "mark-voice",
-	"version": "0.1.0",
+	"version": "0.1.1",
 	"description": "Hands-free voice conversations with a session's agent, over a local sts-server.",
 	"keywords": [
 		"pi-roam-plugin"
