@@ -1,7 +1,7 @@
 // One voice call in the page: the microphone to the relay socket, the service's speech to the speaker.
 
 import { CLOSE_NOT_CONFIGURED } from "./protocol.ts";
-import type { Utterance } from "./speech.ts";
+import { heard, type Utterance } from "./speech.ts";
 
 /** The microphone's rate the service takes. */
 const MIC_RATE = 16_000;
@@ -19,7 +19,7 @@ function microphoneProblem(error: unknown): CallProblem {
 export type CallProblem = "insecure" | "blocked" | "noMicrophone" | "microphone" | "notConfigured" | "unavailable";
 
 export type CallEvents = {
-	/** Real words are being said (also just before `said`). */
+	/** The person is talking over the agent (also just before `said`). */
 	readonly talking: () => void;
 	/** A finished utterance of the person. */
 	readonly said: (text: string) => void;
@@ -130,9 +130,14 @@ export class VoiceCall {
 
 	#message(message: { type: string; id?: string; sampleRate?: number; text?: string }): void {
 		const { type, id, text } = message;
-		if (type === "interim") this.#events.talking();
-		else if (type === "final" && text?.trim()) {
-			this.#events.talking();
+		if (type === "interim") {
+			if (text !== undefined && heard(text) === "interrupt") this.#events.talking();
+		} else if (type === "final" && text?.trim()) {
+			const worth = heard(text);
+			// One word over the agent's speech is dropped; in silence it is an answer.
+			const speaking = this.#queue.length + this.#inFlight.size + this.#playing.size > 0;
+			if (worth === "noise" || (worth === "aside" && speaking)) return;
+			if (worth === "interrupt") this.#events.talking();
 			this.#events.said(text.trim());
 		} else if (type === "tts_start" && id !== undefined && this.#inFlight.has(id)) {
 			this.#rates.set(id, message.sampleRate!);

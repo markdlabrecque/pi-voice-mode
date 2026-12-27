@@ -61,6 +61,21 @@ function answers(view: ConversationView): Answer[] {
 	return [...found.values()];
 }
 
+/** Sounds that are not words, as the speech service writes down noise and hesitation. */
+const FILLERS = new Set(["ah", "eh", "er", "hm", "hmm", "mm", "mhm", "oh", "uh", "um"]);
+/** The words that stop the speech on their own. */
+const STOPS = new Set(["cancel", "enough", "pause", "quiet", "stop", "wait"]);
+
+/**
+ * What heard `words` are worth: `interrupt` talks over the agent, `aside` is too little for that (one word, often a
+ * noise), `noise` is nothing said.
+ */
+export function heard(words: string): "interrupt" | "aside" | "noise" {
+	const found = (words.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((word) => !FILLERS.has(word));
+	if (found.length === 0) return "noise";
+	return found.length > 1 || STOPS.has(found[0]!) ? "interrupt" : "aside";
+}
+
 export type Utterance = { readonly id: string; readonly text: string };
 
 /** Follows one conversation from the moment voice starts: each new view gives the sentences not yet said. */

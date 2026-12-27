@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
 import type { ConversationView } from "@earendil-works/pi-roam/v1/web";
-import { ReplyReader, sentences, speakable } from "../speech.ts";
+import { heard, ReplyReader, sentences, speakable } from "../speech.ts";
 
 const message = (timestamp: number, text: string) => ({
 	role: "assistant",
@@ -35,4 +35,11 @@ it("drops the rest of an answer talked over, and reads the next", () => {
 	reader.interrupt();
 	assert.deepEqual(reader.next(view([message(2, "One. Two.")])), []);
 	assert.deepEqual(texts(reader.next(view([message(2, "One. Two."), message(3, "Sure.")]))), ["Sure."]);
+});
+
+it("takes two words or a stop to talk over the agent", () => {
+	assert.equal(heard("Uh, hmm."), "noise");
+	assert.equal(heard("Yeah."), "aside");
+	assert.equal(heard("Stop!"), "interrupt");
+	assert.equal(heard("um, hold on"), "interrupt");
 });

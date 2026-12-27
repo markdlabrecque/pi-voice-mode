@@ -1,7 +1,7 @@
 # Voice
 
 A call button beside Send, on the new-session screen too (it sends a first message, then the call starts). While it is on, what you say is sent to the session as your message, and the agent's new
-answers are read aloud. Talk over it to stop the speech; the agent's work goes on and your words steer it.
+answers are read aloud. Talk over it (two words or more, or "stop") to stop the speech; the agent's work goes on and your words steer it.
 
 ## Install
 
