@@ -4,6 +4,7 @@ import { voicePlugin } from "./plugin.ts";
 export const messages = voicePlugin.messages({
 	en: {
 		start: "Start voice call",
+		opening: "Let's talk.",
 		end: "End voice call",
 		insecure: "The browser gives the microphone only over HTTPS or on localhost.",
 		blocked:
@@ -16,6 +17,7 @@ export const messages = voicePlugin.messages({
 	},
 	de: {
 		start: "Sprachanruf starten",
+		opening: "Lass uns reden.",
 		end: "Sprachanruf beenden",
 		insecure: "Der Browser gibt das Mikrofon nur über HTTPS oder auf localhost frei.",
 		blocked:

@@ -29,8 +29,7 @@ export type CallEvents = {
 
 export class VoiceCall {
 	readonly #events: CallEvents;
-	// Made in the press's own handler, as iOS lets only that start audio.
-	readonly #audio = new AudioContext();
+	readonly #audio: AudioContext;
 	#socket: WebSocket | undefined;
 	#mic: MediaStream | undefined;
 	#capture: ScriptProcessorNode | undefined;
@@ -41,7 +40,9 @@ export class VoiceCall {
 	#playAt = 0;
 	#closed = false;
 
-	constructor(events: CallEvents) {
+	/** `audio` must have been made in a press's own handler, as iOS lets only that start it. */
+	constructor(audio: AudioContext, events: CallEvents) {
+		this.#audio = audio;
 		this.#events = events;
 		void this.#audio.resume();
 	}

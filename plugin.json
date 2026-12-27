@@ -1,7 +1,7 @@
 {
 	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
 	"name": "mark.voice",
-	"version": "0.1.1",
+	"version": "0.2.0",
 	"title": "Voice",
 	"description": "Hands-free voice conversations with a session's agent, over a local sts-server."
 }
