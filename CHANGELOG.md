@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- A single word or a noise no longer stops the speech; two words or "stop" do.
+- Only "stop" (alone or in up to three words) stops the speech. Anything else said while it speaks is ignored.
 
 ## [0.2.0]
 

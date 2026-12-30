@@ -1,7 +1,7 @@
 # Voice
 
 A call button beside Send, on the new-session screen too (it sends a first message, then the call starts). While it is on, what you say is sent to the session as your message, and the agent's new
-answers are read aloud. Talk over it (two words or more, or "stop") to stop the speech; the agent's work goes on and your words steer it.
+answers are read aloud. Say "stop" to stop the speech; anything else said while it speaks is ignored. The agent's work goes on and your words steer it.
 
 ## Install
 
@@ -32,4 +32,4 @@ recreate the container.
 - The browser gives the microphone only over HTTPS or on localhost.
 - The call ends when you leave the session, and needs the page on screen.
 - Every call's first message carries a short request for spoken-style answers.
-- Use headphones if the agent interrupts itself.
+- Use headphones if the agent hears itself.

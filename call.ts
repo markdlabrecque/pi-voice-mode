@@ -19,7 +19,7 @@ function microphoneProblem(error: unknown): CallProblem {
 export type CallProblem = "insecure" | "blocked" | "noMicrophone" | "microphone" | "notConfigured" | "unavailable";
 
 export type CallEvents = {
-	/** The person is talking over the agent (also just before `said`). */
+	/** The person said "stop" (also just before `said`). */
 	readonly talking: () => void;
 	/** A finished utterance of the person. */
 	readonly said: (text: string) => void;
@@ -131,13 +131,13 @@ export class VoiceCall {
 	#message(message: { type: string; id?: string; sampleRate?: number; text?: string }): void {
 		const { type, id, text } = message;
 		if (type === "interim") {
-			if (text !== undefined && heard(text) === "interrupt") this.#events.talking();
+			if (text !== undefined && heard(text) === "stop") this.#events.talking();
 		} else if (type === "final" && text?.trim()) {
 			const worth = heard(text);
-			// One word over the agent's speech is dropped; in silence it is an answer.
+			// Over the agent's speech only "stop" is taken: the rest is often its own voice, or talk nearby.
 			const speaking = this.#queue.length + this.#inFlight.size + this.#playing.size > 0;
-			if (worth === "noise" || (worth === "aside" && speaking)) return;
-			if (worth === "interrupt") this.#events.talking();
+			if (worth === "noise" || (worth === "words" && speaking)) return;
+			if (worth === "stop") this.#events.talking();
 			this.#events.said(text.trim());
 		} else if (type === "tts_start" && id !== undefined && this.#inFlight.has(id)) {
 			this.#rates.set(id, message.sampleRate!);

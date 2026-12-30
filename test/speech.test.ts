@@ -37,9 +37,10 @@ it("drops the rest of an answer talked over, and reads the next", () => {
 	assert.deepEqual(texts(reader.next(view([message(2, "One. Two."), message(3, "Sure.")]))), ["Sure."]);
 });
 
-it("takes two words or a stop to talk over the agent", () => {
+it("takes only a short utterance with stop in it to talk over the agent", () => {
 	assert.equal(heard("Uh, hmm."), "noise");
-	assert.equal(heard("Yeah."), "aside");
-	assert.equal(heard("Stop!"), "interrupt");
-	assert.equal(heard("um, hold on"), "interrupt");
+	assert.equal(heard("Stop!"), "stop");
+	assert.equal(heard("um, please stop"), "stop");
+	assert.equal(heard("hold on, wait"), "words");
+	assert.equal(heard("It would stop talking when it hears two words."), "words");
 });
