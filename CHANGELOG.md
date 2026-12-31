@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- An OpenAI-compatible chat endpoint for Converse (`POST /x/mark.voice/v1/chat/completions`), guarded by a key, that
+  talks to one chosen session.
 - Only "stop" (alone or in up to three words) stops the speech. Anything else said while it speaks is ignored.
 
 ## [0.2.0]
