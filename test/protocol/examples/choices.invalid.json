@@ -1,0 +1,10 @@
+[
+	{},
+	{ "choices": [] },
+	{ "choices": [], "omitted": -1 },
+	{ "choices": [], "omitted": 1.5 },
+	{ "choices": [{ "id": "a" }], "omitted": 0 },
+	{ "choices": [{ "id": "a", "name": "" }], "omitted": 0 },
+	{ "choices": [{ "id": "a", "name": "A name that is forty-one characters long!" }], "omitted": 0 },
+	{ "choices": {}, "omitted": 0 }
+]

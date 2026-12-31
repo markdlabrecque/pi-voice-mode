@@ -1,7 +1,8 @@
 // Converse's chat endpoint on Pi Roam's testing server, with real session workers and the test model: the key, the
 // settings, the answer to that very request, one request at a time, and a closed request cancelled (a running one
 // stopped, a queued one withdrawn while the run under way goes on); and, with `stream: true`, the answer as server-sent
-// events with status lines, checked against the Converse protocol's schemas, and the discovery route.
+// events with status lines, checked against the Converse protocol's schemas, the discovery route, the choices route
+// and the line a picked choice adds.
 import assert from "node:assert/strict";
 import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -100,6 +101,7 @@ describe("Converse's chat endpoint", () => {
 		headers: Record<string, string> = { authorization: `Bearer ${KEY}` },
 		signal?: AbortSignal,
 		stream?: true,
+		choice?: string,
 	) =>
 		fetch(url, {
 			method: "POST",
@@ -108,6 +110,7 @@ describe("Converse's chat endpoint", () => {
 				model: "pi",
 				messages: [{ role: "user", content: text }],
 				...(stream ? { stream } : {}),
+				...(choice === undefined ? {} : { converse_choice: choice }),
 			}),
 			...(signal === undefined ? {} : { signal }),
 		});
@@ -146,6 +149,17 @@ describe("Converse's chat endpoint", () => {
 		});
 	}
 
+	/** A new project named `name` under `parent` (Pi by default). */
+	function project(name: string, parent?: WorkspaceId, isPrivate = false): Promise<WorkspaceId> {
+		return asServer(async (ctx) => {
+			const things = await ctx.get(Things, {});
+			const by = { kind: "person", person: owner.person } as const;
+			const workspace = parent ?? (await things.pi({}, ctx));
+			const input = { folder: ids.folder(dir), ...(isPrivate ? { private: true } : {}) };
+			return (await makeWorkspace(things, Project, { workspace, name, input, by }, ctx)).workspace;
+		});
+	}
+
 	before(async () => {
 		dir = await mkdtemp(join(tmpdir(), "voice-converse-"));
 		process.env.PI_VOICE_MODE_DIR = dir;
@@ -158,12 +172,7 @@ describe("Converse's chat endpoint", () => {
 		t = await testServer({ plugins: [plugin, TEST_MODEL_PROVIDER] }, context);
 		owner = await machineOwner(t, context);
 		url = `http://127.0.0.1:${t.port}/x/mark.voice/v1/chat/completions`;
-		home = await asServer(async (ctx) => {
-			const things = await ctx.get(Things, {});
-			const by = { kind: "person", person: owner.person } as const;
-			const input = { workspace: await things.pi({}, ctx), name: "Home", input: { folder: ids.folder(dir) }, by };
-			return (await makeWorkspace(things, Project, input, ctx)).workspace;
-		});
+		home = await project("Home");
 	});
 	after(async () => {
 		try {
@@ -373,6 +382,64 @@ describe("Converse's chat endpoint", () => {
 		assert.equal(schemaError(await protocolFile<object>("schemas/discovery.schema.json"), body), undefined);
 		assert.equal((await fetch(at, { headers: { authorization: "Bearer wrong" } })).status, 401);
 		assert.equal((await fetch(at)).status, 401);
+	});
+
+	describe("choices", () => {
+		const choicesUrl = () => url.replace(/chat\/completions$/, "converse/choices");
+		const made = new Map<string, WorkspaceId>();
+		let hidden: WorkspaceId;
+		const LONG = "A project name of forty-one code points!!";
+
+		before(async () => {
+			for (let at = 1; at <= 13; at++) {
+				const name = `Project ${String(at).padStart(2, "0")}`;
+				made.set(name, await project(name));
+			}
+			await project(LONG, made.get("Project 01"));
+			hidden = await project("A private project", undefined, true);
+		});
+
+		it("lists the first 12 projects that are not Private, sorted by name, and counts the rest", async () => {
+			assert.equal([...LONG].length, 41);
+			await choose(await session(["Never."]));
+			const response = await fetch(choicesUrl(), { headers: { authorization: `Bearer ${KEY}` } });
+			assert.equal(response.status, 200);
+			const body = (await response.json()) as { choices: { id: WorkspaceId; name: string }[]; omitted: number };
+			assert.equal(schemaError(await protocolFile<object>("schemas/choices.schema.json"), body), undefined);
+			const names = ["Home", ...Array.from({ length: 11 }, (_, at) => `Project ${String(at + 1).padStart(2, "0")}`)];
+			assert.deepEqual(
+				body.choices.map((choice) => choice.name),
+				names,
+			);
+			for (const choice of body.choices)
+				assert.equal(choice.id, choice.name === "Home" ? home : made.get(choice.name));
+			assert.ok(!body.choices.some((choice) => choice.id === hidden));
+			// Project 12, Project 13 and the long name; never the Private one.
+			assert.equal(body.omitted, 3);
+		});
+
+		it("refuses no key and a wrong key with 401", async () => {
+			await choose(await session(["Never."]));
+			assert.equal((await fetch(choicesUrl())).status, 401);
+			assert.equal((await fetch(choicesUrl(), { headers: { authorization: "Bearer wrong" } })).status, 401);
+		});
+
+		it("adds the picked project's line for a listed choice only, in the same session", async () => {
+			const chosen = await session(["One.", "Two.", "Three."]);
+			await choose(chosen);
+			const line = 'The user picked the project "Project 01".';
+			const withChoice = (text: string, choice: string) => post(text, undefined, undefined, undefined, choice);
+			assert.equal((await withChoice("First?", made.get("Project 01")!)).status, 200);
+			assert.equal((await withChoice("Second?", "no-such-project")).status, 200);
+			assert.equal((await withChoice("Third?", hidden)).status, 200);
+			const isInput = (entry: EntryRecord) => entry.kind === "pi.harness.input";
+			const view = await viewOf(chosen, (now) => now.entries.filter(isInput).length === 3);
+			const inputs = view.entries.filter(isInput).map(textOf);
+			assert.ok(inputs[0]!.endsWith(`${SPOKEN}\n${line}\n\nFirst?`), inputs[0]);
+			assert.ok(inputs[1]!.endsWith(`${SPOKEN}\n\nSecond?`), inputs[1]);
+			assert.ok(inputs[2]!.endsWith(`${SPOKEN}\n\nThird?`), inputs[2]);
+			for (const input of inputs) assert.ok(!input!.includes("private project"), input);
+		});
 	});
 });
 

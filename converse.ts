@@ -1,6 +1,7 @@
 // Converse's chat endpoint, on the server: an OpenAI-compatible `POST …/v1/chat/completions` that takes the newest user
 // message to one chosen session's main conversation and answers what the agent said to it, whole or, with
-// `stream: true`, as server-sent events with short `converse.status` lines between; and `GET …/v1/converse`, the
+// `stream: true`, as server-sent events with short `converse.status` lines between (a `converse_choice` naming one of
+// `choices.ts`'s projects adds a line saying it was picked); and `GET …/v1/converse`, the
 // protocol's version. Public, but only for a caller with the key in `.env`; with no key or session there, every request
 // is refused.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -19,6 +20,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import type { HttpRequest, HttpResponse } from "@earendil-works/pi-roam/v1/server";
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
+import { chosenLine } from "./choices.ts";
 import { ConverseTurn } from "./contract.ts";
 import { voicePlugin } from "./plugin.ts";
 
@@ -73,13 +75,13 @@ function newestUserText(body: unknown): string | undefined {
 	return undefined;
 }
 
-function failure(status: number, code: string, message: string): HttpResponse {
+export function failure(status: number, code: string, message: string): HttpResponse {
 	const type = status === 401 ? "authentication_error" : status < 500 ? "invalid_request_error" : "server_error";
 	return { kind: "json", status, value: { error: { message, type, code } } };
 }
 
 /** The key and session when set and `request` carries that key; else the refusal. */
-async function admitted(request: HttpRequest): Promise<{ key: string; session: SessionId } | HttpResponse> {
+export async function admitted(request: HttpRequest): Promise<{ key: string; session: SessionId } | HttpResponse> {
 	const found = await settings();
 	if (found === undefined) {
 		return failure(503, "not_configured", "Converse is not set up: CONVERSE_KEY and CONVERSE_SESSION are needed");
@@ -118,9 +120,10 @@ export async function converse(
 	if (busy) return failure(409, "busy", "Another request is being answered");
 	busy = true;
 	const { session } = found;
+	const text = textOf(said, await lineOf(host, (body as { converse_choice?: unknown }).converse_choice, ctx));
 	if ((body as { stream?: unknown }).stream === true) {
 		const events = new EventStream();
-		void streamed(host, session, said, events, ctx).finally(() => {
+		void streamed(host, session, text, events, ctx).finally(() => {
 			busy = false;
 			events.end();
 		});
@@ -141,8 +144,7 @@ export async function converse(
 	}, ANSWER_MS);
 	try {
 		const turn = await host.root(
-			async (root) =>
-				(await root.get(ConverseTurn, { session })).ask({ text: `${SPOKEN}\n\n${said}`, requestId }, root),
+			async (root) => (await root.get(ConverseTurn, { session })).ask({ text, requestId }, root),
 			call,
 		);
 		if (turn.outcome === "unanswered") return failure(502, "unanswered", "The session gave no answer");
@@ -162,17 +164,33 @@ export async function converse(
 	}
 }
 
+/** The text sent for `said`: SPOKEN, then `line` (a picked project) when there is one, then what was said. */
+export function textOf(said: string, line: string | undefined): string {
+	return line === undefined ? `${SPOKEN}\n\n${said}` : `${SPOKEN}\n${line}\n\n${said}`;
+}
+
+/** The line for `converse_choice` `id`: none when it is no string, no choice now, or the choices can't be read. */
+async function lineOf(host: Pick<Host<PiRoamPrincipal>, "root">, id: unknown, ctx: Context) {
+	if (typeof id !== "string") return undefined;
+	try {
+		return await chosenLine(host, id, ctx);
+	} catch (error) {
+		reportError("voice: Converse's choice", error, BACKGROUND_CONTEXT);
+		return undefined;
+	}
+}
+
 /** How often a status line may come, at most: 15 s, unless `PI_VOICE_MODE_STATUS_MS` says otherwise (for tests). */
 function statusEvery(): number {
 	const set = Number(process.env.PI_VOICE_MODE_STATUS_MS);
 	return Number.isFinite(set) && set >= 0 ? set : 15_000;
 }
 
-/** Streams the answer to `said` into `events`; the stream's end is the caller's. Never throws. */
+/** Streams the answer to `text` into `events`; the stream's end is the caller's. Never throws. */
 async function streamed(
 	host: Pick<Host<PiRoamPrincipal>, "root">,
 	session: SessionId,
-	said: string,
+	text: string,
 	events: EventStream,
 	ctx: Context,
 ): Promise<void> {
@@ -198,10 +216,7 @@ async function streamed(
 	try {
 		chunk({ role: "assistant", content: "" });
 		let answered = false;
-		const asking = host.root(
-			async (root) => (await turnOf(root)).ask({ text: `${SPOKEN}\n\n${said}`, requestId, stream: true }, root),
-			call,
-		);
+		const asking = host.root(async (root) => (await turnOf(root)).ask({ text, requestId, stream: true }, root), call);
 		const answer = () => {
 			answered = true;
 		};

@@ -18,6 +18,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { Http, ServerRuntime, WebSocket, type WebSocketHandle } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
+import { CHOICES_PATH, choices } from "./choices.ts";
 import { Speech } from "./contract.ts";
 import { CHAT_PATH, converse, DISCOVERY_PATH, discovery } from "./converse.ts";
 import { messages } from "./messages.ts";
@@ -63,6 +64,10 @@ export default defineFacet((host) => {
 					handler: (request, ctx) => converse(runtime.value.host, request, ctx),
 				},
 				[`GET ${DISCOVERY_PATH}`]: { public: true, handler: (request) => discovery(request) },
+				[`GET ${CHOICES_PATH}`]: {
+					public: true,
+					handler: (request, ctx) => choices(runtime.value.host, request, ctx),
+				},
 			},
 		});
 	});

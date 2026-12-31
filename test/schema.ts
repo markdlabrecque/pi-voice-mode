@@ -1,5 +1,5 @@
 // A check of a value against the few JSON Schema keywords the Converse protocol's fixtures use (`type`, `required`,
-// `properties`, `additionalProperties: false`, `minLength`, `maxLength`, `const`): no validator package is installed.
+// `properties`, `additionalProperties: false`, `minLength`, `maxLength`, `const`, `items`, `maxItems`, `minimum`): no validator package is installed.
 import { readFile } from "node:fs/promises";
 
 type Schema = {
@@ -10,6 +10,9 @@ type Schema = {
 	minLength?: number;
 	maxLength?: number;
 	const?: unknown;
+	items?: Schema;
+	maxItems?: number;
+	minimum?: number;
 };
 
 const PROTOCOL = new URL("./protocol/", import.meta.url);
@@ -29,6 +32,15 @@ export function schemaError(schema: Schema, value: unknown, at = "$"): string | 
 		const length = [...value].length;
 		if (schema.minLength !== undefined && length < schema.minLength) return `${at}: shorter than ${schema.minLength}`;
 		if (schema.maxLength !== undefined && length > schema.maxLength) return `${at}: longer than ${schema.maxLength}`;
+	}
+	if (typeof value === "number" && schema.minimum !== undefined && value < schema.minimum)
+		return `${at}: less than ${schema.minimum}`;
+	if (Array.isArray(value)) {
+		if (schema.maxItems !== undefined && value.length > schema.maxItems) return `${at}: more than ${schema.maxItems}`;
+		for (const [index, item] of value.entries()) {
+			const error = schema.items === undefined ? undefined : schemaError(schema.items, item, `${at}[${index}]`);
+			if (error !== undefined) return error;
+		}
 	}
 	if (typeOf(value) === "object") {
 		const object = value as Record<string, unknown>;

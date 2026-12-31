@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Converse: `GET /x/mark.voice/v1/converse/choices` lists up to 12 projects that are not Private, and a chat
+  request's `converse_choice` adds the line `The user picked the project "<name>".` to its message.
 - Converse: with `stream: true` the answer is streamed as it is written, with short `converse.status` lines (at most
   one per 15 s) on what the agent does; `GET /x/mark.voice/v1/converse` answers the protocol version.
 - An OpenAI-compatible chat endpoint for Converse (`POST /x/mark.voice/v1/chat/completions`), guarded by a key, that

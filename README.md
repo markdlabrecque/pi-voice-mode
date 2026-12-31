@@ -66,6 +66,11 @@ The key grants agent work on your Pi: anyone holding it can have that session's 
   tool's arguments, output or the agent's reasoning. A refusal comes before the stream, as without it; a failure once it
   started ends it with the error body as a `data:` event and no `[DONE]`.
 - `GET /x/mark.voice/v1/converse` with the same key answers `{ "version": 1 }`, the Converse protocol version.
+- `GET /x/mark.voice/v1/converse/choices` with the same key lists your projects to pick one before talking:
+  `{ "choices": [{ "id", "name" }], "omitted" }`. Private projects are left out. The rest are sorted by name, and the
+  first 12 named in at most 40 characters are returned; every other one is counted in `omitted`.
+- A chat request whose body has `"converse_choice": "<id>"` naming one of those choices gets the line
+  `The user picked the project "<name>".` added to its message, still to the same session. Other ids are ignored.
 - One request at a time. A closed request, or one with no answer in 600 seconds, withdraws its message if still
   queued, or stops the run that holds it. Sessions the agent started go on.
 - Status codes: 401 a wrong or missing key; 503 no key or session set; 400 a bad body (at most 20 MiB) or no user
