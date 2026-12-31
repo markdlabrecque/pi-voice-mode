@@ -1,6 +1,7 @@
 // Converse's chat endpoint on Pi Roam's testing server, with real session workers and the test model: the key, the
 // settings, the answer to that very request, one request at a time, and a closed request cancelled (a running one
-// stopped, a queued one withdrawn while the run under way goes on); and, with `stream: true`, the answer as server-sent
+// stopped, a queued one withdrawn while the run under way goes on), a request queued behind a run that is stopped or
+// fails dropped and answered unanswered at once, one behind a run that answers normally answered; and, with `stream: true`, the answer as server-sent
 // events with status lines, checked against the Converse protocol's schemas, the discovery route, the choices route
 // and the line a picked choice adds.
 import assert from "node:assert/strict";
@@ -315,6 +316,82 @@ describe("Converse's chat endpoint", () => {
 		assert.equal((await post("After?")).status, 200);
 		const view = await viewOf(chosen, (now) => now.entries.some((entry) => textOf(entry)?.includes("After?")));
 		assert.ok(!view.entries.some((entry) => textOf(entry)?.includes("Queued?")), "the queued request never ran");
+	});
+
+	/**
+	 * The owner starts a run in a session answering `script`; a Converse request (`streamed` or not) is queued behind
+	 * it; `end` ends that run. The request must be answered `unanswered` at once, never appear, and free the next one.
+	 */
+	async function dropsQueued(script: string[], streamed: boolean, end?: (chosen: SessionId) => Promise<unknown>) {
+		const chosen = await session(script);
+		await choose(chosen);
+		await asOwner(async (ctx) => {
+			const send = withTicks(await mainOf(chosen, ctx), "send")!;
+			await send.submit({ parts: ["A long task."], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+		});
+		await viewOf(chosen, (view) => view.entries.some((entry) => entry.kind === "pi.assistant"));
+		const queued = streamed ? stream("Queued?") : post("Queued?");
+		await new Promise((resolve) => setTimeout(resolve, 500));
+		const ended = Date.now();
+		await end?.(chosen);
+		const response = await queued;
+		let error: { code: string };
+		if (streamed) {
+			assert.equal(response.status, 200);
+			const { all } = await streamOf(response);
+			assert.ok(!all.some((event) => event.data === "[DONE]"), "no [DONE]");
+			({ error } = JSON.parse(all.at(-1)!.data) as { error: { code: string } });
+		} else {
+			assert.equal(response.status, 502);
+			({ error } = (await response.json()) as { error: { code: string } });
+		}
+		assert.equal(error.code, "unanswered");
+		assert.ok(Date.now() - ended < 30_000, "answered long before the timeout");
+		const again = await post("Again?");
+		assert.notEqual(again.status, 409);
+		const view = await viewOf(chosen, (now) => now.entries.some((entry) => textOf(entry)?.includes("Again?")));
+		assert.ok(!view.entries.some((entry) => textOf(entry)?.includes("Queued?")), "the queued request never ran");
+		return { again, chosen };
+	}
+	const stop = (chosen: SessionId) =>
+		asServer(async (ctx) => (await ctx.get(SessionControl, { session: chosen })).stop({}, ctx));
+	const answerOf = async (response: Response) =>
+		((await response.json()) as { choices: { message: { content: string } }[] }).choices[0]?.message.content;
+
+	it("drops a request queued behind a stopped run, answers unanswered at once, and takes the next", async () => {
+		const { again } = await dropsQueued([HOLD, "Ready again."], false, stop);
+		assert.equal(again.status, 200);
+		assert.equal(await answerOf(again), "Ready again.");
+	});
+
+	it("drops a streamed request queued behind a stopped run: the error event, no [DONE]", async () => {
+		const { again } = await dropsQueued([HOLD, "Ready again."], true, stop);
+		assert.equal(again.status, 200);
+		assert.equal(await answerOf(again), "Ready again.");
+	});
+
+	// The second generation's tool call is malformed: the test model throws on it, and the run fails.
+	const FAILING = [callAnswer("bash", { command: "sleep 3" }), "\u0001call bash {not json", "Fine."];
+
+	it("drops a request queued behind a run that fails", async () => {
+		await dropsQueued(FAILING, false);
+	});
+
+	it("drops a streamed request queued behind a run that fails", async () => {
+		await dropsQueued(FAILING, true);
+	});
+
+	it("answers a request queued behind a run that answers normally", async () => {
+		const chosen = await session([callAnswer("bash", { command: "sleep 2" }), "Theirs.", "Ours."]);
+		await choose(chosen);
+		await asOwner(async (ctx) => {
+			const send = withTicks(await mainOf(chosen, ctx), "send")!;
+			await send.submit({ parts: ["Another task."], whenBusy: "followUp", requestId: uuidv7() }, ctx);
+		});
+		await viewOf(chosen, (view) => view.entries.some((entry) => entry.kind === "pi.assistant"));
+		const response = await post("And mine?");
+		assert.equal(response.status, 200);
+		assert.equal(await answerOf(response), "Ours.");
 	});
 
 	it("streams the answer: a role chunk, deltas that join to it, a stop chunk and [DONE]", async () => {

@@ -90,7 +90,9 @@ The key grants agent work on your Pi: anyone holding it can have that session's 
   there when it starts; when first configured it starts at the newest answer, so older answers are never news. At most
   20 items wait; when full a new one is refused and logged by its size only. Changing `CONVERSE_SESSION` drops them.
 - One request at a time. A closed request, or one with no answer in 600 seconds, withdraws its message if still
-  queued, or stops the run that holds it. Sessions the agent started go on.
+  queued, or stops the run that holds it. Sessions the agent started go on. A request queued behind a run that is
+  stopped or fails is dropped, never run later, and answered at once with 502 `unanswered` (on a stream, that error
+  event and no `[DONE]`).
 - Status codes: 401 a wrong or missing key; 503 no key or session set; 400 a bad body (at most 20 MiB) or no user
   message; 409 another request is being answered; 502 the session gave no answer, was stopped or ended; 504 no answer
   in 600 seconds. Errors carry OpenAI's `{ "error": { "message", "type", "code" } }`.

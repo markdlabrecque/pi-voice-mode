@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Converse: a request queued behind a run that is stopped or fails is dropped and answered 502 `unanswered` at once,
+  instead of waiting 600 seconds while every other request is refused as busy.
 - Converse: news, acknowledgement and choices follow Converse protocol version 1. Each news item has
   `"source": "agent"` and an id `<session>:<entry>` (was `<session>/<entry>`); it is acknowledged with
   `POST /x/mark.voice/v1/converse/events/{id}/ack` and an empty body, always 204, and the old `events/ack` route is
