@@ -2,8 +2,8 @@
 	{ "choices": [], "omitted": 0 },
 	{
 		"choices": [
-			{ "id": "01a2cc9c-1cec-74db-bcbf-f893f9069197", "name": "Garden" },
-			{ "id": "01a2cc9c-1cf5-74db-bcbf-f8a3e5dc9cbd", "name": "Pi Voice Mode" }
+			{ "id": "01a2cc9c-1cec-74db-bcbf-f893f9069197", "label": "Garden" },
+			{ "id": "01a2cc9c-1cf5-74db-bcbf-f8a3e5dc9cbd", "label": "Pi Voice Mode" }
 		],
 		"omitted": 3
 	}

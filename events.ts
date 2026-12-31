@@ -1,6 +1,7 @@
 // Converse's news, on the server: `GET …/v1/converse/events` streams every news item the configured session stored and
 // nobody acknowledged as server-sent `converse.news` events, until the request closes (a new connection sends them all
-// again); `POST …/v1/converse/events/ack` with `{ "id" }` drops one. The same key as the chat endpoint.
+// again), each with `"source": "agent"`; `POST …/v1/converse/events/{id}/ack` with an empty body drops one, answering 204
+// also for an unknown or already acknowledged id. The same key as the chat endpoint.
 import {
 	BACKGROUND_CONTEXT,
 	type Context,
@@ -11,10 +12,11 @@ import {
 import type { HttpRequest, HttpResponse } from "@earendil-works/pi-roam/v1/server";
 import { ConverseNews } from "./contract.ts";
 import { admitted, EventStream, failure } from "./converse.ts";
+import { newsEvent, PROTOCOL_ID } from "./news.ts";
 import { voicePlugin } from "./plugin.ts";
 
 export const EVENTS_PATH = voicePlugin.route("v1/converse/events");
-export const ACK_PATH = voicePlugin.route("v1/converse/events/ack");
+export const ACK_PATH = voicePlugin.route("v1/converse/events/:id/ack");
 
 type Root = Pick<Host<PiRoamPrincipal>, "root">;
 
@@ -39,7 +41,7 @@ export async function events(host: Root, request: HttpRequest, ctx: Context): Pr
 				const fresh = items.filter((item) => !sent.has(item.id));
 				for (const item of fresh) {
 					sent.add(item.id);
-					stream.event("converse.news", item);
+					stream.event("converse.news", newsEvent(item));
 				}
 				if (fresh.length === 0) stream.keepalive();
 			} catch (error) {
@@ -59,22 +61,16 @@ export async function events(host: Root, request: HttpRequest, ctx: Context): Pr
 	};
 }
 
-/** `POST …/v1/converse/events/ack`: drops news item `id`; 204, or 404 when there is no such item. */
+/** `POST …/v1/converse/events/{id}/ack` (the id percent-decoded by the router): drops news item `id`; 204 either way. */
 export async function ack(host: Root, request: HttpRequest, ctx: Context): Promise<HttpResponse> {
 	const found = await admitted(request);
 	if ("kind" in found) return found;
-	let id: unknown;
-	try {
-		id = ((await request.json(4096)) as { id?: unknown } | null)?.id;
-	} catch {}
-	if (typeof id !== "string" || id === "") return failure(400, "invalid_body", 'The body is no JSON { "id": string }');
+	const id = request.params.id ?? "";
 	const { session } = found;
 	try {
-		const { found: there } = await host.root(
-			async (root) => (await root.get(ConverseNews, { session })).ack({ id }, root),
-			ctx,
-		);
-		return there ? { kind: "error", status: 204 } : failure(404, "unknown_news", "No such news item");
+		if (PROTOCOL_ID.test(id))
+			await host.root(async (root) => (await root.get(ConverseNews, { session })).ack({ id }, root), ctx);
+		return { kind: "error", status: 204 };
 	} catch (error) {
 		reportError("voice: Converse's news ack", error, BACKGROUND_CONTEXT);
 		return failure(502, "session_unavailable", "The session could not be reached");

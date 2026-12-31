@@ -67,17 +67,20 @@ The key grants agent work on your Pi: anyone holding it can have that session's 
   started ends it with the error body as a `data:` event and no `[DONE]`.
 - `GET /x/mark.voice/v1/converse` with the same key answers `{ "version": 1 }`, the Converse protocol version.
 - `GET /x/mark.voice/v1/converse/choices` with the same key lists your projects to pick one before talking:
-  `{ "choices": [{ "id", "name" }], "omitted" }`. Private projects are left out. The rest are sorted by name, and the
-  first 12 named in at most 40 characters are returned; every other one is counted in `omitted`.
+  `{ "choices": [{ "id", "label" }], "omitted" }`, `label` being the project's name. Private projects are left out.
+  The rest are sorted by name, and the first 12 named in at most 40 characters, with an id of printable ASCII of 1 to 64
+  characters, are returned; every other one is counted in `omitted`.
 - A chat request whose body has `"converse_choice": "<id>"` naming one of those choices gets the line
   `The user picked the project "<name>".` added to its message, still to the same session. Other ids are ignored.
 - News: when the session's agent reports something on its own, such as a delegated task finishing, Converse hears it.
   A final answer of the main conversation counts as news only when no Converse request and no input typed by a person
   started its run; answers to browser input are not news. `GET /x/mark.voice/v1/converse/events` with the same key
   streams every unacknowledged item as server-sent events, `event: converse.news` with
-  `data: {"id", "headline", "result", "urgent"}`, then each new one, with `: keepalive` comments between. A new
-  connection sends them all again. `POST /x/mark.voice/v1/converse/events/ack` with `{ "id": … }` drops one: 204, or
-  404 `unknown_news` when there is no such item.
+  `data: {"id", "headline", "result", "source": "agent", "urgent"}`, then each new one, with a `: keepalive` comment
+  at least every 15 s. The id is `<session>:<entry>`: printable ASCII, 1 to 64 characters, no `/`. The result is at
+  most 16384 UTF-8 bytes. A new connection sends them all again. `POST /x/mark.voice/v1/converse/events/{id}/ack`,
+  with an empty body and the id percent-encoded, drops one and answers 204, also for an unknown or already
+  acknowledged id.
 - The spoken line, and the configured session's system prompt (its main conversation only), ask the agent to begin a
   report nobody asked for with a headline line of at most 80 characters, prefixed `URGENT:` when it cannot wait (the
   prefix is not counted). The line is taken off as `headline` and `urgent`; a missing or longer first line gives

@@ -1,7 +1,4 @@
 {
-	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$comment": "MADE UP: written by hand in pi-voice-mode as a stand-in for protocol/schemas/choices.schema.json in markdlabrecque/converse (PR #145); replace with a copy of that file.",
-	"title": "GET <base>/converse/choices body",
 	"type": "object",
 	"required": ["choices", "omitted"],
 	"properties": {
@@ -10,10 +7,10 @@
 			"maxItems": 12,
 			"items": {
 				"type": "object",
-				"required": ["id", "name"],
+				"required": ["id", "label"],
 				"properties": {
-					"id": { "type": "string", "minLength": 1 },
-					"name": { "type": "string", "minLength": 1, "maxLength": 40 }
+					"id": { "type": "string", "pattern": "^[!-~]{1,64}$" },
+					"label": { "type": "string", "minLength": 1, "maxLength": 40 }
 				}
 			}
 		},

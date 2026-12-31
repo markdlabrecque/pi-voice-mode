@@ -320,10 +320,10 @@ function isInput(entry: EntryRecord): boolean {
 	return inputAuthor(entry) !== undefined;
 }
 
-/** Stores the news of `answer`, when it is a final answer of a run with `inputs` that gives news; moves the cursor. */
+/** Stores the news of `answer` (id `<session>:<entry>`), when it is a final answer of a run with `inputs` that gives news; moves the cursor. */
 async function record(store: NewsStore, session: SessionId, inputs: EntryRecord[], answer: EntryRecord) {
 	const text = finalText(answer);
-	if (text !== undefined && isNews(inputs) && (await store.add(newsOf(`${session}/${answer.id}`, text))))
+	if (text !== undefined && isNews(inputs) && (await store.add(newsOf(`${session}:${answer.id}`, text))))
 		for (const wake of newsWaiters) wake();
 	await store.setLast(answer.id);
 }

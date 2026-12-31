@@ -1,0 +1,8 @@
+[
+	{ "model": "pi", "messages": [], "converse_choice": "a b" },
+	{
+		"model": "pi",
+		"messages": [],
+		"converse_choice": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+	}
+]

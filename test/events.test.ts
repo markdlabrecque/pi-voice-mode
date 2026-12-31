@@ -1,6 +1,7 @@
 // Converse's news on Pi Roam's testing server, with real session workers and the test model: an unprompted answer
-// delivered as a `converse.news` event, delivered again on a new connection until acknowledged, no news for a Converse
-// request or a person's input, catch-up after a restart, the key on both routes, and the system prompt's line.
+// delivered as a `converse.news` event of the protocol's shape, delivered again on a new connection until acknowledged
+// by its path (204 each time, also for an unknown id; the old route gone), no news for a Converse request or a person's
+// input, catch-up after a restart, the key on both routes, and the system prompt's line.
 import assert from "node:assert/strict";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -41,7 +42,7 @@ const ROOT = fileURLToPath(new URL("../", import.meta.url));
 const KEY = "test-key-0123456789";
 const AUTH = { authorization: `Bearer ${KEY}` };
 
-type News = { id: string; headline: string; result: string; urgent: boolean };
+type News = { id: string; headline: string; result: string; source: string; urgent: boolean };
 
 describe("Converse's news", () => {
 	let t: TestServer;
@@ -54,12 +55,8 @@ describe("Converse's news", () => {
 	const asServer = <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) => t.host.root(fn, context);
 	const asOwner = async <T>(fn: (ctx: Ctx<PiRoamPrincipal>) => Promise<T>) =>
 		(await t.client(owner, context)).root(fn, context);
-	const ack = (id: unknown) =>
-		fetch(`${base()}/converse/events/ack`, {
-			method: "POST",
-			headers: { ...AUTH, "content-type": "application/json" },
-			body: JSON.stringify({ id }),
-		});
+	const ack = (id: string) =>
+		fetch(`${base()}/converse/events/${encodeURIComponent(id)}/ack`, { method: "POST", headers: AUTH });
 
 	/** A session in Home whose model answers `script` in turn (the last repeating). */
 	async function session(script: string[]): Promise<SessionId> {
@@ -158,16 +155,26 @@ describe("Converse's news", () => {
 		await choose(chosen);
 		await report(chosen, "The build is done.");
 		const [first] = await stream((news) => news.length > 0);
-		assert.deepEqual(
-			{ ...first, id: undefined },
-			{ id: undefined, headline: "Build finished", result: "All 12 tests pass.", urgent: true },
-		);
+		const expected = { headline: "Build finished", result: "All 12 tests pass.", source: "agent", urgent: true };
+		assert.deepEqual({ ...first, id: undefined }, { id: undefined, ...expected });
+		assert.match(first!.id, new RegExp(`^${chosen}:\\d+$`));
 		assert.equal(schemaError(await protocolFile<object>("schemas/news.schema.json"), first), undefined);
 		assert.deepEqual(await quietly(), [first]);
-		assert.equal((await ack(first!.id)).status, 204);
+		for (let time = 0; time < 2; time++) {
+			const acked = await ack(first!.id);
+			assert.equal(acked.status, 204);
+			assert.equal(await acked.text(), "");
+		}
 		assert.deepEqual(await quietly(), []);
-		assert.equal((await ack(first!.id)).status, 404);
-		assert.equal((await ack(42)).status, 400);
+		assert.deepEqual(await quietly(), []);
+		assert.deepEqual((await storedNews()).items, []);
+		assert.equal((await ack("nope")).status, 204);
+		const old = await fetch(`${base()}/converse/events/ack`, {
+			method: "POST",
+			headers: { ...AUTH, "content-type": "application/json" },
+			body: JSON.stringify({ id: first!.id }),
+		});
+		assert.equal(old.status, 404);
 	});
 
 	it("gives no news for a Converse request or a person's input", async () => {
@@ -211,7 +218,7 @@ describe("Converse's news", () => {
 			["First", "Second"],
 		);
 		// As if the worker stopped before it stored the second: the cursor at the first's answer, nothing waiting.
-		const last = Number(news[0]!.id.split("/").at(-1));
+		const last = Number(news[0]!.id.split(":").at(-1));
 		await writeFile(join(dir, "news.json"), JSON.stringify({ session: chosen, last, items: [] }));
 		t = await t.restart(context);
 		owner = await machineOwner(t, context);
@@ -225,7 +232,7 @@ describe("Converse's news", () => {
 	it("refuses both routes without the key", async () => {
 		await choose(await session(["Never."]));
 		assert.equal((await fetch(`${base()}/converse/events`)).status, 401);
-		assert.equal((await fetch(`${base()}/converse/events/ack`, { method: "POST", body: "{}" })).status, 401);
+		assert.equal((await fetch(`${base()}/converse/events/x/ack`, { method: "POST" })).status, 401);
 	});
 
 	it("tells the configured session's main agent to begin a report with a headline, and no other session", async () => {

@@ -1,5 +1,6 @@
-// A check of a value against the few JSON Schema keywords the Converse protocol's fixtures use (`type`, `required`,
-// `properties`, `additionalProperties: false`, `minLength`, `maxLength`, `const`, `items`, `maxItems`, `minimum`): no validator package is installed.
+// A check of a value against the few JSON Schema keywords the Converse protocol's schemas use (`type`, `required`,
+// `properties`, `additionalProperties: false`, `minLength`, `maxLength`, `pattern`, `const`, `enum`, `items`,
+// `maxItems`, `minimum`) and the protocol's own `maxBytes` (a string's UTF-8 length): no validator package is installed.
 import { readFile } from "node:fs/promises";
 
 type Schema = {
@@ -9,7 +10,10 @@ type Schema = {
 	additionalProperties?: boolean;
 	minLength?: number;
 	maxLength?: number;
+	pattern?: string;
+	maxBytes?: number;
 	const?: unknown;
+	enum?: unknown[];
 	items?: Schema;
 	maxItems?: number;
 	minimum?: number;
@@ -25,6 +29,8 @@ export async function protocolFile<T = unknown>(path: string): Promise<T> {
 /** Why `value` fails `schema`; `undefined` when it passes. */
 export function schemaError(schema: Schema, value: unknown, at = "$"): string | undefined {
 	if ("const" in schema && value !== schema.const) return `${at}: not ${JSON.stringify(schema.const)}`;
+	if (schema.enum !== undefined && !schema.enum.includes(value))
+		return `${at}: not one of ${JSON.stringify(schema.enum)}`;
 	const type = typeOf(value);
 	if (schema.type !== undefined && type !== schema.type && !(schema.type === "number" && type === "integer"))
 		return `${at}: not of type ${schema.type}`;
@@ -32,6 +38,10 @@ export function schemaError(schema: Schema, value: unknown, at = "$"): string | 
 		const length = [...value].length;
 		if (schema.minLength !== undefined && length < schema.minLength) return `${at}: shorter than ${schema.minLength}`;
 		if (schema.maxLength !== undefined && length > schema.maxLength) return `${at}: longer than ${schema.maxLength}`;
+		if (schema.pattern !== undefined && !new RegExp(schema.pattern, "u").test(value))
+			return `${at}: does not match ${schema.pattern}`;
+		if (schema.maxBytes !== undefined && Buffer.byteLength(value, "utf8") > schema.maxBytes)
+			return `${at}: over ${schema.maxBytes} bytes`;
 	}
 	if (typeof value === "number" && schema.minimum !== undefined && value < schema.minimum)
 		return `${at}: less than ${schema.minimum}`;
