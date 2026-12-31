@@ -1,0 +1,7 @@
+[
+	{ "id": "", "headline": "Build finished", "result": "", "urgent": false },
+	{ "id": "s1/42", "headline": "", "result": "x", "urgent": false },
+	{ "id": "s1/42", "headline": "Build finished", "result": "x" },
+	{ "id": "s1/42", "headline": "Build finished", "result": "x", "urgent": "yes" },
+	{ "id": "s1/42", "headline": "Build finished", "result": "x", "urgent": false, "extra": 1 }
+]

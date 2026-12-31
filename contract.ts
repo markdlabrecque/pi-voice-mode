@@ -41,3 +41,21 @@ export const ConverseTurn = voicePlugin.remote("converse", {
 		cancel: method(obj({ requestId: str() }), obj({ placed: bool() })),
 	},
 });
+
+/** One news item: what the session's agent reported on its own (`news.ts`). */
+const NewsItem = obj({ id: str(), headline: str(), result: str(), urgent: bool() });
+
+/**
+ * The configured session's news on its worker, for the server alone: `pending` answers the stored items at once when
+ * one is not in `seen`, else after waiting up to about 2 s for one; `ack` drops item `id`, saying whether it was there.
+ */
+export const ConverseNews = voicePlugin.remote("news", {
+	version: 1,
+	params: { session: SessionId },
+	hostAddress: ({ session }) => Session({ session }),
+	admission: obj({}),
+	methods: {
+		pending: method(obj({ seen: arr(str()) }), obj({ items: arr(NewsItem) })),
+		ack: method(obj({ id: str() }), obj({ found: bool() })),
+	},
+});

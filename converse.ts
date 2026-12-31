@@ -5,9 +5,6 @@
 // protocol's version. Public, but only for a caller with the key in `.env`; with no key or session there, every request
 // is refused.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
-import { readFile } from "node:fs/promises";
-import { homedir } from "node:os";
-import { join } from "node:path";
 import {
 	BACKGROUND_CONTEXT,
 	type Context,
@@ -22,6 +19,7 @@ import type { HttpRequest, HttpResponse } from "@earendil-works/pi-roam/v1/serve
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { chosenLine } from "./choices.ts";
 import { ConverseTurn } from "./contract.ts";
+import { NEWS_LINE, settings } from "./news.ts";
 import { voicePlugin } from "./plugin.ts";
 
 export const CHAT_PATH = voicePlugin.route("v1/chat/completions");
@@ -34,17 +32,8 @@ const CANCEL_MS = 30_000;
 
 /** The line put before every spoken message. */
 export const SPOKEN =
-	"[Spoken through Converse: answer briefly in plain sentences. Delegate long work, say it has started, and report when it finishes.]";
-
-/** `CONVERSE_KEY` and `CONVERSE_SESSION` from the plugin's `.env`, read at each request; none while either is missing. */
-async function settings(): Promise<{ key: string; session: SessionId } | undefined> {
-	const dir = process.env.PI_VOICE_MODE_DIR ?? join(homedir(), ".local/share/pi-voice-mode");
-	const text = await readFile(join(dir, ".env"), "utf8").catch(() => "");
-	const value = (name: string) => new RegExp(`^${name}=(.+)$`, "m").exec(text)?.[1]?.trim();
-	const key = value("CONVERSE_KEY");
-	const session = value("CONVERSE_SESSION");
-	return key && session ? { key, session: session as SessionId } : undefined;
-}
+	"[Spoken through Converse: answer briefly in plain sentences. Delegate long work, say it has started, and report when it finishes. " +
+	`${NEWS_LINE}]`;
 
 /** Whether `header` is `Bearer <key>`, compared in constant time. */
 function authorized(header: string | null, key: string): boolean {
@@ -327,7 +316,7 @@ export class StatusLine {
 }
 
 /** A server-sent event stream, read by the response as it is written. */
-class EventStream {
+export class EventStream {
 	#parts: string[] = [];
 	#ended = false;
 	#wake: (() => void) | undefined;
@@ -340,6 +329,11 @@ class EventStream {
 	/** An event named `name` of `value`. */
 	event(name: string, value: unknown): void {
 		this.#push(`event: ${name}\ndata: ${JSON.stringify(value)}\n\n`);
+	}
+
+	/** A comment line, which keeps the connection open. */
+	keepalive(): void {
+		this.#push(": keepalive\n\n");
 	}
 
 	/** The stream's end after its answer. */

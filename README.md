@@ -71,6 +71,21 @@ The key grants agent work on your Pi: anyone holding it can have that session's 
   first 12 named in at most 40 characters are returned; every other one is counted in `omitted`.
 - A chat request whose body has `"converse_choice": "<id>"` naming one of those choices gets the line
   `The user picked the project "<name>".` added to its message, still to the same session. Other ids are ignored.
+- News: when the session's agent reports something on its own, such as a delegated task finishing, Converse hears it.
+  A final answer of the main conversation counts as news only when no Converse request and no input typed by a person
+  started its run; answers to browser input are not news. `GET /x/mark.voice/v1/converse/events` with the same key
+  streams every unacknowledged item as server-sent events, `event: converse.news` with
+  `data: {"id", "headline", "result", "urgent"}`, then each new one, with `: keepalive` comments between. A new
+  connection sends them all again. `POST /x/mark.voice/v1/converse/events/ack` with `{ "id": … }` drops one: 204, or
+  404 `unknown_news` when there is no such item.
+- The spoken line, and the configured session's system prompt (its main conversation only), ask the agent to begin a
+  report nobody asked for with a headline line of at most 80 characters, prefixed `URGENT:` when it cannot wait (the
+  prefix is not counted). The line is taken off as `headline` and `urgent`; a missing or longer first line gives
+  "Work finished" and the whole answer as `result`. A result over 16384 bytes is replaced by "The result is too long
+  to read; it is in the session."
+- News is kept in `news.json` beside `.env`, with the last answer looked at. The session's worker catches up from
+  there when it starts; when first configured it starts at the newest answer, so older answers are never news. At most
+  20 items wait; when full a new one is refused and logged by its size only. Changing `CONVERSE_SESSION` drops them.
 - One request at a time. A closed request, or one with no answer in 600 seconds, withdraws its message if still
   queued, or stops the run that holds it. Sessions the agent started go on.
 - Status codes: 401 a wrong or missing key; 503 no key or session set; 400 a bad body (at most 20 MiB) or no user
