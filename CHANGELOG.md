@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Converse: outside news. `POST /x/mark.voice/converse/news` with the bearer `NEWS_KEY` queues up to 20 items,
+  streamed on the events stream with `source: "outside"` and added once, as untrusted information, to the next
+  forwarded message. A post never wakes the agent.
 - Converse: news. Unprompted final answers of the configured session's main conversation are kept in `news.json`
   and streamed by `GET /x/mark.voice/v1/converse/events` until acknowledged with
   `POST /x/mark.voice/v1/converse/events/ack`. The spoken line and that session's system prompt ask for a headline

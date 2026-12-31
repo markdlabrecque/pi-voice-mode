@@ -1,6 +1,7 @@
 // Converse's news, on the server: `GET …/v1/converse/events` streams every news item the configured session stored and
 // nobody acknowledged as server-sent `converse.news` events, until the request closes (a new connection sends them all
-// again); `POST …/v1/converse/events/ack` with `{ "id" }` drops one. The same key as the chat endpoint.
+// again); `POST …/v1/converse/events/ack` with `{ "id" }` drops one. The same key as the chat endpoint. Outside news
+// (`outside.ts`) comes on the same stream with `source: "outside"`.
 import {
 	BACKGROUND_CONTEXT,
 	type Context,
@@ -11,6 +12,7 @@ import {
 import type { HttpRequest, HttpResponse } from "@earendil-works/pi-roam/v1/server";
 import { ConverseNews } from "./contract.ts";
 import { admitted, EventStream, failure } from "./converse.ts";
+import { OutsideStore } from "./outside.ts";
 import { voicePlugin } from "./plugin.ts";
 
 export const EVENTS_PATH = voicePlugin.route("v1/converse/events");
@@ -41,6 +43,12 @@ export async function events(host: Root, request: HttpRequest, ctx: Context): Pr
 					sent.add(item.id);
 					stream.event("converse.news", item);
 				}
+				const outside = (await new OutsideStore().unheard()).filter((item) => !sent.has(item.id));
+				for (const item of outside) {
+					sent.add(item.id);
+					stream.event("converse.news", { ...item, source: "outside" });
+				}
+				fresh.push(...outside);
 				if (fresh.length === 0) stream.keepalive();
 			} catch (error) {
 				if (closed()) break;
@@ -68,6 +76,10 @@ export async function ack(host: Root, request: HttpRequest, ctx: Context): Promi
 		id = ((await request.json(4096)) as { id?: unknown } | null)?.id;
 	} catch {}
 	if (typeof id !== "string" || id === "") return failure(400, "invalid_body", 'The body is no JSON { "id": string }');
+	if (id.startsWith("outside/")) {
+		const there = await new OutsideStore().ack(id);
+		return there ? { kind: "error", status: 204 } : failure(404, "unknown_news", "No such news item");
+	}
 	const { session } = found;
 	try {
 		const { found: there } = await host.root(

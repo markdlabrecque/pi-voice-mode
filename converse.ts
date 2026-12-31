@@ -19,7 +19,8 @@ import type { HttpRequest, HttpResponse } from "@earendil-works/pi-roam/v1/serve
 import { SessionControl } from "@earendil-works/pi-roam/v1/sessions";
 import { chosenLine } from "./choices.ts";
 import { ConverseTurn } from "./contract.ts";
-import { NEWS_LINE, settings } from "./news.ts";
+import { envValue, NEWS_LINE, settings } from "./news.ts";
+import { OutsideStore, takeBlock } from "./outside.ts";
 import { voicePlugin } from "./plugin.ts";
 
 export const CHAT_PATH = voicePlugin.route("v1/chat/completions");
@@ -36,7 +37,7 @@ export const SPOKEN =
 	`${NEWS_LINE}]`;
 
 /** Whether `header` is `Bearer <key>`, compared in constant time. */
-function authorized(header: string | null, key: string): boolean {
+export function authorized(header: string | null, key: string): boolean {
 	const given = /^Bearer\s+(\S+)$/i.exec(header ?? "")?.[1];
 	if (given === undefined) return false;
 	const hash = (text: string) => createHash("sha256").update(text).digest();
@@ -75,7 +76,10 @@ export async function admitted(request: HttpRequest): Promise<{ key: string; ses
 	if (found === undefined) {
 		return failure(503, "not_configured", "Converse is not set up: CONVERSE_KEY and CONVERSE_SESSION are needed");
 	}
-	if (!authorized(request.headers.get("authorization"), found.key)) {
+	const header = request.headers.get("authorization");
+	const newsKey = await envValue("NEWS_KEY");
+	// The news key never reaches these routes, even when both keys are the same.
+	if (!authorized(header, found.key) || (newsKey !== undefined && authorized(header, newsKey))) {
 		return failure(401, "invalid_api_key", "A valid bearer key is needed");
 	}
 	return found;
@@ -109,10 +113,13 @@ export async function converse(
 	if (busy) return failure(409, "busy", "Another request is being answered");
 	busy = true;
 	const { session } = found;
-	const text = textOf(said, await lineOf(host, (body as { converse_choice?: unknown }).converse_choice, ctx));
+	const line = await lineOf(host, (body as { converse_choice?: unknown }).converse_choice, ctx);
+	const taken = await blockOf();
+	const text = textOf(said, line, taken?.block);
+	const ids = taken?.ids ?? [];
 	if ((body as { stream?: unknown }).stream === true) {
 		const events = new EventStream();
-		void streamed(host, session, text, events, ctx).finally(() => {
+		void streamed(host, session, text, events, ctx, ids).finally(() => {
 			busy = false;
 			events.end();
 		});
@@ -136,14 +143,20 @@ export async function converse(
 			async (root) => (await root.get(ConverseTurn, { session })).ask({ text, requestId }, root),
 			call,
 		);
-		if (turn.outcome === "unanswered") return failure(502, "unanswered", "The session gave no answer");
+		if (turn.outcome === "unanswered") {
+			await (turn.placed ? settled(ids) : giveBack(ids));
+			return failure(502, "unanswered", "The session gave no answer");
+		}
+		await settled(ids);
 		return { kind: "json", value: completion(turn.text) };
 	} catch (error) {
 		if (call.abortSignal?.aborted !== true) {
 			reportError("voice: a Converse request", error, BACKGROUND_CONTEXT);
+			await giveBack(ids);
 			return failure(502, "session_unavailable", "The session could not answer");
 		}
-		await withdrawn(host, session, requestId);
+		if (!(await withdrawn(host, session, requestId))) await giveBack(ids);
+		else await settled(ids);
 		return timedOut
 			? failure(504, "timeout", "No answer in 600 seconds")
 			: failure(499, "closed", "The request was closed");
@@ -153,9 +166,23 @@ export async function converse(
 	}
 }
 
-/** The text sent for `said`: SPOKEN, then `line` (a picked project) when there is one, then what was said. */
-export function textOf(said: string, line: string | undefined): string {
-	return line === undefined ? `${SPOKEN}\n\n${said}` : `${SPOKEN}\n${line}\n\n${said}`;
+/**
+ * The text sent for `said`: SPOKEN, then `line` (a picked project) when there is one, then `block` (outside news) when
+ * there is one, then what was said.
+ */
+export function textOf(said: string, line: string | undefined, block?: string): string {
+	const head = line === undefined ? SPOKEN : `${SPOKEN}\n${line}`;
+	return block === undefined ? `${head}\n\n${said}` : `${head}\n\n${block}\n\n${said}`;
+}
+
+/** The outside news waiting, taken for this message; none when it can't be read (logged). */
+async function blockOf(): Promise<{ block: string; ids: string[] } | undefined> {
+	try {
+		return await takeBlock();
+	} catch (error) {
+		reportError("voice: outside news", error, BACKGROUND_CONTEXT);
+		return undefined;
+	}
 }
 
 /** The line for `converse_choice` `id`: none when it is no string, no choice now, or the choices can't be read. */
@@ -182,6 +209,7 @@ async function streamed(
 	text: string,
 	events: EventStream,
 	ctx: Context,
+	ids: readonly string[],
 ): Promise<void> {
 	const requestId = randomUUID();
 	const { context: call, cancel } = withCancel(ctx);
@@ -228,7 +256,11 @@ async function streamed(
 		}
 		status.close();
 		const turn = await asking;
-		if (turn.outcome === "unanswered") return events.fail(failure(502, "unanswered", "The session gave no answer"));
+		if (turn.outcome === "unanswered") {
+			await (turn.placed ? settled(ids) : giveBack(ids));
+			return events.fail(failure(502, "unanswered", "The session gave no answer"));
+		}
+		await settled(ids);
 		const rest = restOf(told, current, turn.text);
 		if (rest !== "") chunk({ content: rest });
 		chunk({}, "stop");
@@ -237,9 +269,11 @@ async function streamed(
 		status.close();
 		if (call.abortSignal?.aborted !== true) {
 			reportError("voice: a Converse request", error, BACKGROUND_CONTEXT);
+			await giveBack(ids);
 			return events.fail(failure(502, "session_unavailable", "The session could not answer"));
 		}
-		await withdrawn(host, session, requestId);
+		if (!(await withdrawn(host, session, requestId))) await giveBack(ids);
+		else await settled(ids);
 		if (timedOut) events.fail(failure(504, "timeout", "No answer in 600 seconds"));
 	} finally {
 		clearTimeout(timer);
@@ -379,19 +413,40 @@ export class EventStream {
 }
 
 /** Cancels request `requestId`: its queued submission withdrawn, else the run holding it stopped. Never throws. */
-async function withdrawn(host: Pick<Host<PiRoamPrincipal>, "root">, session: SessionId, requestId: string) {
+async function withdrawn(
+	host: Pick<Host<PiRoamPrincipal>, "root">,
+	session: SessionId,
+	requestId: string,
+): Promise<boolean> {
 	const { context, cancel } = withCancel(BACKGROUND_CONTEXT);
 	const timer = setTimeout(() => cancel(new Error("voice: the cancel took too long")), CANCEL_MS);
+	let reached = false;
 	try {
 		await host.root(async (root) => {
 			const { placed } = await (await root.get(ConverseTurn, { session })).cancel({ requestId }, root);
 			if (placed) await (await root.get(SessionControl, { session })).stop({}, root);
+			reached = placed;
 		}, context);
 	} catch (error) {
 		reportError("voice: a closed Converse request was not cancelled", error, BACKGROUND_CONTEXT);
 	} finally {
 		clearTimeout(timer);
 	}
+	return reached;
+}
+
+/** Outside items of a message the session never took go into a later one. Never throws. */
+async function giveBack(ids: readonly string[]) {
+	if (ids.length === 0) return;
+	await new OutsideStore()
+		.restore(ids)
+		.catch((error) => reportError("voice: outside news", error, BACKGROUND_CONTEXT));
+}
+
+/** Outside items of a message the session took may be dropped once acknowledged. Never throws. */
+async function settled(ids: readonly string[]) {
+	if (ids.length === 0) return;
+	await new OutsideStore().settle(ids).catch((error) => reportError("voice: outside news", error, BACKGROUND_CONTEXT));
 }
 
 /** OpenAI's chat completion around `content`. */

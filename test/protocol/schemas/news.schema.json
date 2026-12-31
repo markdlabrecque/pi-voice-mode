@@ -9,6 +9,7 @@
 		"id": { "type": "string", "minLength": 1, "maxLength": 200 },
 		"headline": { "type": "string", "minLength": 1, "maxLength": 80 },
 		"result": { "type": "string" },
-		"urgent": { "type": "boolean" }
+		"urgent": { "type": "boolean" },
+		"source": { "type": "string", "const": "outside" }
 	}
 }
