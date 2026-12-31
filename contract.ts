@@ -32,8 +32,7 @@ export const ConverseTurn = voicePlugin.remote("converse", {
 	methods: {
 		ask: method(
 			obj({ text: str(), requestId: str(), stream: opt(bool()) }),
-			// `placed`: the message reached the conversation, so the session has it, whatever came of the run.
-			obj({ outcome: oneOf("answered", "unanswered"), text: str(), placed: bool() }),
+			obj({ outcome: oneOf("answered", "unanswered"), text: str() }),
 		),
 		follow: method(
 			obj({ requestId: str() }),
