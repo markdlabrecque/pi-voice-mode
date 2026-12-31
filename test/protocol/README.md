@@ -9,3 +9,8 @@ with a copy of the file of the same name there:
 - `schemas/status.schema.json`, `schemas/discovery.schema.json`
 - `examples/status.valid.json`, `examples/status.invalid.json`, `examples/discovery.valid.json`,
   `examples/discovery.invalid.json` (here each is a list of instances)
+
+`schemas/choices.schema.json`, `examples/choices.valid.json` and `examples/choices.invalid.json` are **made up** the
+same way, from the ticket's shape (`GET <base>/converse/choices` answers `{ "choices": [{ "id", "name" }], "omitted" }`,
+at most 12 choices, each name 1 to 40 code points). They stand in for the files of the same names in
+markdlabrecque/converse (PR #145); replace them with copies of those.
