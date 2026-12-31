@@ -2,6 +2,8 @@
 // way to start work, waits on that submission, and answers the text of its answer entry. The server alone calls it.
 // A streamed request's run is followed through Durable's view of the conversation, as the sessions plugin's reporter
 // follows it: the observer only records, and `follow` hands out what it recorded.
+// A request still queued once its conversation goes idle was left with nothing to start it, as a Stop or a failed run
+// leaves a plugin's input queued: it is withdrawn (`dropWhenStranded`), and so answered unanswered at once.
 // The configured session's worker also keeps its news (`news.ts`): each unprompted final answer of the main
 // conversation, as each run ends (`onRunEnd`) and, from the stored cursor, once the worker starts (catch-up). It adds
 // the headline instruction to the main conversation's system prompt, and serves `ConverseNews` to the server.
@@ -21,6 +23,7 @@ import {
 	reportError,
 	type SessionId,
 	until,
+	withCancel,
 } from "@earendil-works/pi-roam/v1";
 import { conversationId, conversationKey, inputAuthor } from "@earendil-works/pi-roam/v1/harness";
 import {
@@ -104,6 +107,24 @@ async function follow(opened: OpenHarness, requestId: string, id: SubmissionId, 
 	}
 }
 
+/**
+ * Withdraws submission `id` once its conversation is idle, if it is still queued then. An idle conversation never holds
+ * a queued input about to start: idle input is placed at once, and a pending boundary is itself a live task. So idle
+ * and still queued means the run ahead ended (a Stop, a failure, after-answer work cut off, or a request that came
+ * while a stopped run wound down) and left nothing to start it. An answered run, a handoff or a reset starts the next
+ * run in the same commit, so the conversation is never idle between and the request is answered as before. Should a
+ * new input place ours first, `abortSubmission` ends harmlessly in `already_placed`.
+ */
+async function dropWhenStranded(opened: OpenHarness, id: SubmissionId, ctx: Context): Promise<void> {
+	const submission = (await opened.durable.submission(id, ctx))!;
+	const { conversationId } = await submission.status(ctx);
+	const conversation = await opened.durable.conversation(conversationId, ctx);
+	if (conversation === undefined) return;
+	await conversation.waitForIdle(ctx);
+	if ((await submission.status(ctx)).status === "queued")
+		await opened.durable.abortSubmission(id, ctx, conversationId);
+}
+
 /** The open harness of `harness`, once open; refused once the session's work ended. */
 async function openOf(harness: NativeWatchable<OpenHarness | undefined>, ctx: Context): Promise<OpenHarness> {
 	const opened = (await until(harness, (value) => value !== undefined, ctx))!;
@@ -128,9 +149,15 @@ export default defineFacet((host) => {
 					} as const;
 					const id = await opened.submit(undefined, input, ctx);
 					pending.set(requestId, id);
+					const { context: watch, cancel } = withCancel(BACKGROUND_CONTEXT);
+					void dropWhenStranded(opened, id, watch).catch((error) => {
+						if (watch.abortSignal?.aborted !== true)
+							reportError("voice: a stranded Converse request was not dropped", error, BACKGROUND_CONTEXT);
+					});
 					if (stream === true) await follow(opened, requestId, id, ctx);
 					const submission = (await opened.durable.submission(id, ctx))!;
 					const release = () => {
+						cancel();
 						pending.delete(requestId);
 						followed.get(requestId)?.following.settle();
 						setTimeout(() => unfollow(requestId), KEEP_MS).unref();
