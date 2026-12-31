@@ -434,15 +434,15 @@ describe("Converse's chat endpoint", () => {
 			await choose(await session(["Never."]));
 			const response = await fetch(choicesUrl(), { headers: { authorization: `Bearer ${KEY}` } });
 			assert.equal(response.status, 200);
-			const body = (await response.json()) as { choices: { id: WorkspaceId; name: string }[]; omitted: number };
+			const body = (await response.json()) as { choices: { id: WorkspaceId; label: string }[]; omitted: number };
 			assert.equal(schemaError(await protocolFile<object>("schemas/choices.schema.json"), body), undefined);
 			const names = ["Home", ...Array.from({ length: 11 }, (_, at) => `Project ${String(at + 1).padStart(2, "0")}`)];
 			assert.deepEqual(
-				body.choices.map((choice) => choice.name),
+				body.choices.map((choice) => choice.label),
 				names,
 			);
 			for (const choice of body.choices)
-				assert.equal(choice.id, choice.name === "Home" ? home : made.get(choice.name));
+				assert.equal(choice.id, choice.label === "Home" ? home : made.get(choice.label));
 			assert.ok(!body.choices.some((choice) => choice.id === hidden));
 			// Project 12, Project 13 and the long name; never the Private one.
 			assert.equal(body.omitted, 3);

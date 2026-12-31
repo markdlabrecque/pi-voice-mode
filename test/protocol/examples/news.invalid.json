@@ -1,7 +1,40 @@
 [
-	{ "id": "", "headline": "Build finished", "result": "", "urgent": false },
-	{ "id": "s1/42", "headline": "", "result": "x", "urgent": false },
-	{ "id": "s1/42", "headline": "Build finished", "result": "x" },
-	{ "id": "s1/42", "headline": "Build finished", "result": "x", "urgent": "yes" },
-	{ "id": "s1/42", "headline": "Build finished", "result": "x", "urgent": false, "extra": 1 }
+	{ "id": "", "headline": "Build finished", "result": "x", "source": "agent", "urgent": false },
+	{ "id": "s1 42", "headline": "Build finished", "result": "x", "source": "agent", "urgent": false },
+	{
+		"id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+		"headline": "Build finished",
+		"result": "x",
+		"source": "agent",
+		"urgent": false
+	},
+	{ "id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:42", "headline": "Build finished", "result": "x", "urgent": false },
+	{
+		"id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:42",
+		"headline": "Build finished",
+		"result": "x",
+		"source": "other",
+		"urgent": false
+	},
+	{
+		"id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:42",
+		"headline": "",
+		"result": "x",
+		"source": "agent",
+		"urgent": false
+	},
+	{
+		"id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:42",
+		"headline": "hhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhhh",
+		"result": "x",
+		"source": "agent",
+		"urgent": false
+	},
+	{
+		"id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:42",
+		"headline": "Build finished",
+		"result": "x",
+		"source": "agent",
+		"urgent": "yes"
+	}
 ]

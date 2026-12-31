@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it, mock } from "node:test";
 import { INPUT_ENTRY } from "@earendil-works/pi-roam/v1/harness";
-import { isNews, NEWS_LINE, NewsStore, newsOf, PENDING_MAX, TOO_LONG } from "../news.ts";
+import { isNews, NEWS_LINE, NewsStore, newsEvent, newsOf, PENDING_MAX, TOO_LONG } from "../news.ts";
 import { protocolFile, schemaError } from "./schema.ts";
 
 const input = (author: object) => ({ kind: INPUT_ENTRY, data: { author } });
@@ -61,10 +61,13 @@ describe("newsOf", () => {
 		assert.equal(newsOf("c", `Head\n${"é".repeat(8_193)}`).result, TOO_LONG);
 	});
 
-	it("makes news the schema takes, and the fixtures pass or fail it", async () => {
+	it("makes news events the schema takes, and the fixtures pass or fail it", async () => {
 		const schema = await protocolFile<object>("schemas/news.schema.json");
-		for (const answer of ["URGENT: Build finished\n\nAll 12 tests pass.", "x".repeat(200), "One line."])
-			assert.equal(schemaError(schema, newsOf("s1/1", answer)), undefined, answer);
+		const answers = ["URGENT: Build finished\n\nAll 12 tests pass.", "x".repeat(200), "One line."];
+		for (const answer of [...answers, `Head\n${"é".repeat(8_192)}`, `Head\n${"é".repeat(8_193)}`])
+			assert.equal(schemaError(schema, newsEvent(newsOf("s1:1", answer))), undefined, answer);
+		assert.equal(newsEvent(newsOf("s1:1", "One line.")).source, "agent");
+		assert.notEqual(schemaError(schema, newsOf("s1:1", "One line.")), undefined);
 		for (const value of await protocolFile<unknown[]>("examples/news.valid.json"))
 			assert.equal(schemaError(schema, value), undefined, JSON.stringify(value));
 		for (const value of await protocolFile<unknown[]>("examples/news.invalid.json"))

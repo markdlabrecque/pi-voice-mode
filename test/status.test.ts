@@ -108,7 +108,7 @@ describe("the following of a request's run", () => {
 });
 
 describe("the protocol's fixtures", () => {
-	for (const name of ["status", "discovery"]) {
+	for (const name of ["status", "discovery", "chat-request"]) {
 		it(`${name}: the valid examples pass its schema, the invalid ones fail it`, async () => {
 			const schema = await protocolFile<object>(`schemas/${name}.schema.json`);
 			for (const valid of await protocolFile<unknown[]>(`examples/${name}.valid.json`))
@@ -117,6 +117,12 @@ describe("the protocol's fixtures", () => {
 				assert.notEqual(schemaError(schema, invalid), undefined, JSON.stringify(invalid));
 		});
 	}
+
+	it("a converse_choice naming a project passes the chat-request schema", async () => {
+		const schema = await protocolFile<object>("schemas/chat-request.schema.json");
+		const body = { model: "pi", messages: [], converse_choice: "01a2cc9c-1cec-74db-bcbf-f893f9069197" };
+		assert.equal(schemaError(schema, body), undefined);
+	});
 
 	it("every status line passes the status schema", async () => {
 		const schema = await protocolFile<object>("schemas/status.schema.json");

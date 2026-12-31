@@ -1,7 +1,7 @@
 // Converse's chat endpoint, on the server: an OpenAI-compatible `POST …/v1/chat/completions` that takes the newest user
 // message to one chosen session's main conversation and answers what the agent said to it, whole or, with
-// `stream: true`, as server-sent events with short `converse.status` lines between (a `converse_choice` naming one of
-// `choices.ts`'s projects adds a line saying it was picked); and `GET …/v1/converse`, the
+// `stream: true`, as server-sent events with short `converse.status` lines between (a `converse_choice`, a protocol id
+// naming one of `choices.ts`'s projects, adds a line saying it was picked); and `GET …/v1/converse`, the
 // protocol's version. Public, but only for a caller with the key in `.env`; with no key or session there, every request
 // is refused.
 import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
@@ -161,7 +161,7 @@ export function textOf(said: string, line: string | undefined): string {
 	return `${head}\n\n${said}`;
 }
 
-/** The line for `converse_choice` `id`: none when it is no string, no choice now, or the choices can't be read. */
+/** The line for `converse_choice` `id`: none when it is no string, no choice now (an unknown id is ignored), or the choices can't be read. */
 async function lineOf(host: Pick<Host<PiRoamPrincipal>, "root">, id: unknown, ctx: Context) {
 	if (typeof id !== "string") return undefined;
 	try {

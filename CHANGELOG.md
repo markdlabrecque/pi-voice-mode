@@ -2,11 +2,15 @@
 
 ## [Unreleased]
 
+- Converse: news, acknowledgement and choices follow Converse protocol version 1. Each news item has
+  `"source": "agent"` and an id `<session>:<entry>` (was `<session>/<entry>`); it is acknowledged with
+  `POST /x/mark.voice/v1/converse/events/{id}/ack` and an empty body, always 204, and the old `events/ack` route is
+  removed; a choice is `{ "id", "label" }`, `label` replacing `name`.
 - Converse: news. Unprompted final answers of the configured session's main conversation are kept in `news.json`
   and streamed by `GET /x/mark.voice/v1/converse/events` until acknowledged with
-  `POST /x/mark.voice/v1/converse/events/ack`. The spoken line and that session's system prompt ask for a headline
+  `POST /x/mark.voice/v1/converse/events/{id}/ack`. The spoken line and that session's system prompt ask for a headline
   line on such reports.
-- Converse: `GET /x/mark.voice/v1/converse/choices` lists up to 12 projects that are not Private, and a chat
+- Converse: `GET /x/mark.voice/v1/converse/choices` lists up to 12 projects that are not Private as `{ "id", "label" }`, and a chat
   request's `converse_choice` adds the line `The user picked the project "<name>".` to its message.
 - Converse: with `stream: true` the answer is streamed as it is written, with short `converse.status` lines (at most
   one per 15 s) on what the agent does; `GET /x/mark.voice/v1/converse` answers the protocol version.

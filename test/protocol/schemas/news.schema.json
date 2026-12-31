@@ -1,14 +1,11 @@
 {
-	"$schema": "https://json-schema.org/draft/2020-12/schema",
-	"$comment": "MADE UP: written by hand in pi-voice-mode as a stand-in for the news event schema of markdlabrecque/converse's protocol (PR #143); replace with a copy of that file.",
-	"title": "A converse.news event's data",
 	"type": "object",
-	"required": ["id", "headline", "result", "urgent"],
-	"additionalProperties": false,
+	"required": ["id", "headline", "result", "source", "urgent"],
 	"properties": {
-		"id": { "type": "string", "minLength": 1, "maxLength": 200 },
+		"id": { "type": "string", "pattern": "^[!-~]{1,64}$" },
 		"headline": { "type": "string", "minLength": 1, "maxLength": 80 },
-		"result": { "type": "string" },
+		"result": { "type": "string", "maxBytes": 16384 },
+		"source": { "enum": ["agent", "outside"] },
 		"urgent": { "type": "boolean" }
 	}
 }

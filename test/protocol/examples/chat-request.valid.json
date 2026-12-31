@@ -1,0 +1,8 @@
+[
+	{ "model": "pi", "messages": [{ "role": "user", "content": "Hi?" }] },
+	{
+		"model": "pi",
+		"messages": [{ "role": "user", "content": "Hi?" }],
+		"converse_choice": "01a2cc9c-1cec-74db-bcbf-f893f9069197"
+	}
+]

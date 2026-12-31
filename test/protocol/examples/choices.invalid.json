@@ -1,10 +1,31 @@
 [
-	{},
-	{ "choices": [] },
 	{ "choices": [], "omitted": -1 },
-	{ "choices": [], "omitted": 1.5 },
-	{ "choices": [{ "id": "a" }], "omitted": 0 },
-	{ "choices": [{ "id": "a", "name": "" }], "omitted": 0 },
-	{ "choices": [{ "id": "a", "name": "A name that is forty-one characters long!" }], "omitted": 0 },
-	{ "choices": {}, "omitted": 0 }
+	{ "choices": [{ "id": "01a2cc9c-1cec-74db-bcbf-f893f9069197", "name": "Garden" }], "omitted": 0 },
+	{ "choices": [{ "id": "01a2cc9c-1cec-74db-bcbf-f893f9069197", "label": "" }], "omitted": 0 },
+	{
+		"choices": [
+			{ "id": "01a2cc9c-1cec-74db-bcbf-f893f9069197", "label": "A name that is forty-one characters long!" }
+		],
+		"omitted": 0
+	},
+	{ "choices": [{ "id": "a b", "label": "Garden" }], "omitted": 0 },
+	{
+		"choices": [
+			{ "id": "p1", "label": "P1" },
+			{ "id": "p2", "label": "P2" },
+			{ "id": "p3", "label": "P3" },
+			{ "id": "p4", "label": "P4" },
+			{ "id": "p5", "label": "P5" },
+			{ "id": "p6", "label": "P6" },
+			{ "id": "p7", "label": "P7" },
+			{ "id": "p8", "label": "P8" },
+			{ "id": "p9", "label": "P9" },
+			{ "id": "p10", "label": "P10" },
+			{ "id": "p11", "label": "P11" },
+			{ "id": "p12", "label": "P12" },
+			{ "id": "p13", "label": "P13" }
+		],
+		"omitted": 0
+	},
+	{ "choices": [] }
 ]

@@ -1,4 +1,17 @@
 [
-	{ "id": "s1/42", "headline": "Build finished", "result": "All 12 tests pass.", "urgent": true },
-	{ "id": "s1/57", "headline": "Work finished", "result": "The report is written.", "urgent": false }
+	{
+		"id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:42",
+		"headline": "Build finished",
+		"result": "All 12 tests pass.",
+		"source": "agent",
+		"urgent": true
+	},
+	{
+		"id": "01a2cc9c-1cec-74db-bcbf-f893f9069197:57",
+		"headline": "Work finished",
+		"result": "",
+		"source": "agent",
+		"urgent": false
+	},
+	{ "id": "mail-7", "headline": "A letter came", "result": "From the bank.", "source": "outside", "urgent": false }
 ]

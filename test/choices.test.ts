@@ -1,5 +1,6 @@
 // The choices Converse offers, without a server: at most 12, none named over 40 code points, the rest counted; the
-// added line's place in the message; and the protocol fixtures against their schema.
+// one without a protocol id left out and counted; the added line's place in the message; and the protocol fixtures
+// against their schema.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -7,7 +8,10 @@ import { CHOICE_MAX, type Choice, pickChoices } from "../choices.ts";
 import { SPOKEN, textOf } from "../converse.ts";
 import { protocolFile, schemaError } from "./schema.ts";
 
-const project = (name: string, at = 0): Choice => ({ id: `w-${at}-${name}` as WorkspaceId, name });
+const project = (label: string, at = 0, id = `w-${at}-${[...label].length}`): Choice => ({
+	id: id as WorkspaceId,
+	label,
+});
 
 describe("Converse's choices", () => {
 	it("keeps the first 12 in order and counts the rest", () => {
@@ -24,7 +28,7 @@ describe("Converse's choices", () => {
 		const emoji = "🙂".repeat(40);
 		const { choices, omitted } = pickChoices([project(forty), project(long), project(emoji)]);
 		assert.deepEqual(
-			choices.map((choice) => choice.name),
+			choices.map((choice) => choice.label),
 			[forty, emoji],
 		);
 		assert.equal(omitted, 1);
@@ -34,6 +38,17 @@ describe("Converse's choices", () => {
 		const projects = [project("x".repeat(41)), ...Array.from({ length: 13 }, (_, at) => project(`P${at}`, at))];
 		const { choices, omitted } = pickChoices(projects);
 		assert.equal(choices.length, 12);
+		assert.equal(omitted, 2);
+		assert.equal(
+			schemaError(await protocolFile<object>("schemas/choices.schema.json"), { choices, omitted }),
+			undefined,
+		);
+	});
+
+	it("leaves out and counts a project whose id is no protocol id", async () => {
+		const good = project("Garden", 1);
+		const { choices, omitted } = pickChoices([project("Spaced", 2, "w 2"), good, project("Long", 3, "w".repeat(65))]);
+		assert.deepEqual(choices, [good]);
 		assert.equal(omitted, 2);
 		assert.equal(
 			schemaError(await protocolFile<object>("schemas/choices.schema.json"), { choices, omitted }),

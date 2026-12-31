@@ -1,6 +1,7 @@
 // News for Converse: what the configured session's agent reported on its own (a final answer of the main conversation
 // in a run that no Converse request and no person's input started), kept in `news.json` until Converse acknowledges
-// it. No Pi Roam calls here but the settings' file, so it is tested alone; the worker is the only writer of the file.
+// it. Each item's id is `<session>:<entry>`, a protocol id (printable ASCII, 1 to 64 characters; no `/`, so it sits in
+// one path segment), and Converse gets it with `"source": "agent"`. No Pi Roam calls here but the settings' file, so it is tested alone; the worker is the only writer of the file.
 import { readFile, rename, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +20,14 @@ export const DEFAULT_HEADLINE = "Work finished";
 export const TOO_LONG = "The result is too long to read; it is in the session.";
 
 export type News = { id: string; headline: string; result: string; urgent: boolean };
+
+/** An id of Converse's protocol: a news item's, a choice's, a `converse_choice`. */
+export const PROTOCOL_ID = /^[!-~]{1,64}$/;
+
+/** The data of a `converse.news` event for `news`. */
+export function newsEvent(news: News): News & { source: "agent" } {
+	return { ...news, source: "agent" };
+}
 
 /** The plugin's folder: `PI_VOICE_MODE_DIR`, else `~/.local/share/pi-voice-mode`. */
 export function voiceDir(): string {

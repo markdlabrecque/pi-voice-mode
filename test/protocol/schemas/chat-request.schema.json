@@ -1,0 +1,5 @@
+{
+	"description": "Only the Converse addition is checked; the OpenAI-compatible fields are left to that API.",
+	"type": "object",
+	"properties": { "converse_choice": { "type": "string", "pattern": "^[!-~]{1,64}$" } }
+}
