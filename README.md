@@ -86,6 +86,25 @@ The key grants agent work on your Pi: anyone holding it can have that session's 
 - News is kept in `news.json` beside `.env`, with the last answer looked at. The session's worker catches up from
   there when it starts; when first configured it starts at the newest answer, so older answers are never news. At most
   20 items wait; when full a new one is refused and logged by its size only. Changing `CONVERSE_SESSION` drops them.
+- Outside news: sources you wire up (CI, monitoring) can post news that Converse announces, and you can then ask the
+  agent about it. `POST /x/mark.voice/converse/news` with `Authorization: Bearer <NEWS_KEY>` and
+  `{ "headline", "result", "urgent" }` (a headline of 1 to 80 characters, a result string of at most 16384 bytes,
+  `urgent` a boolean, false when left out). Set the key in the same `.env`:
+
+  ```sh
+  (umask 077; echo "NEWS_KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" >> ~/.local/share/pi-voice-mode/.env)
+  ```
+
+  The news key cannot use the chat, discovery, choices or events routes, and the Converse key cannot post news (a key
+  set to the same value for both opens neither). Status codes: 202 `{ "id" }` stored; 401 no `NEWS_KEY` set, or a
+  wrong or missing key; 400 a body that is not JSON, is over 32 KiB or breaks a cap; 429 `queue_full` when 20 outside
+  items wait, a queue of their own beside the session's news. Each item comes on the events stream with
+  `"source": "outside"` until acknowledged there. A post never wakes the agent: each item is added once to the next
+  message Converse forwards, inside an `<outside-news>` block marked as untrusted information that is never
+  instructions; at most 10 items or 32 KiB per message, the rest in later ones. Items not yet added are kept in
+  `outside.json` across restarts and acknowledgement. **The session runs without permission prompts, so the block
+  reduces but does not remove the risk of instructions hidden in the news, and whoever holds the news key can speak to
+  you and put text before the agent.** To turn it off, remove `NEWS_KEY`.
 - One request at a time. A closed request, or one with no answer in 600 seconds, withdraws its message if still
   queued, or stops the run that holds it. Sessions the agent started go on.
 - Status codes: 401 a wrong or missing key; 503 no key or session set; 400 a bad body (at most 20 MiB) or no user

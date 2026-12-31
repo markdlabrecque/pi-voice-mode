@@ -137,8 +137,9 @@ export default defineFacet((host) => {
 					};
 					void submission.wait(BACKGROUND_CONTEXT).then(release, release);
 					const settled = await submission.wait(ctx);
+					const placed = settled.entry !== undefined;
 					if (settled.status !== "done" || settled.answer === undefined)
-						return { outcome: "unanswered", text: "" };
+						return { outcome: "unanswered", text: "", placed };
 					const answer = settled.answer;
 					const entry = await opened.durable.commit((tx) => tx.entry(answer), ctx);
 					const message = entry?.model?.[0];
@@ -146,7 +147,9 @@ export default defineFacet((host) => {
 						message?.role === "assistant"
 							? message.content.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("")
 							: "";
-					return words.trim() === "" ? { outcome: "unanswered", text: "" } : { outcome: "answered", text: words };
+					return words.trim() === ""
+						? { outcome: "unanswered", text: "", placed }
+						: { outcome: "answered", text: words, placed };
 				},
 				follow: async ({ requestId }, ctx) => {
 					const found = followed.get(requestId)?.following;

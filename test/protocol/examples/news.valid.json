@@ -1,4 +1,11 @@
 [
 	{ "id": "s1/42", "headline": "Build finished", "result": "All 12 tests pass.", "urgent": true },
-	{ "id": "s1/57", "headline": "Work finished", "result": "The report is written.", "urgent": false }
+	{ "id": "s1/57", "headline": "Work finished", "result": "The report is written.", "urgent": false },
+	{
+		"id": "outside/1b4e28ba",
+		"headline": "Nightly build red",
+		"result": "3 tests fail.",
+		"urgent": true,
+		"source": "outside"
+	}
 ]
