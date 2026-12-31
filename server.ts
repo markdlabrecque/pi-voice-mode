@@ -21,6 +21,7 @@ import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { CHOICES_PATH, choices } from "./choices.ts";
 import { Speech } from "./contract.ts";
 import { CHAT_PATH, converse, DISCOVERY_PATH, discovery } from "./converse.ts";
+import { ACK_PATH, ack, EVENTS_PATH, events } from "./events.ts";
 import { messages } from "./messages.ts";
 import { voicePlugin } from "./plugin.ts";
 import { CLOSE_NOT_CONFIGURED, CLOSE_UNAVAILABLE } from "./protocol.ts";
@@ -68,6 +69,11 @@ export default defineFacet((host) => {
 					public: true,
 					handler: (request, ctx) => choices(runtime.value.host, request, ctx),
 				},
+				[`GET ${EVENTS_PATH}`]: {
+					public: true,
+					handler: (request, ctx) => events(runtime.value.host, request, ctx),
+				},
+				[`POST ${ACK_PATH}`]: { public: true, handler: (request, ctx) => ack(runtime.value.host, request, ctx) },
 			},
 		});
 	});

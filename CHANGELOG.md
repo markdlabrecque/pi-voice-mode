@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Converse: news. Unprompted final answers of the configured session's main conversation are kept in `news.json`
+  and streamed by `GET /x/mark.voice/v1/converse/events` until acknowledged with
+  `POST /x/mark.voice/v1/converse/events/ack`. The spoken line and that session's system prompt ask for a headline
+  line on such reports.
 - Converse: `GET /x/mark.voice/v1/converse/choices` lists up to 12 projects that are not Private, and a chat
   request's `converse_choice` adds the line `The user picked the project "<name>".` to its message.
 - Converse: with `stream: true` the answer is streamed as it is written, with short `converse.status` lines (at most

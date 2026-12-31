@@ -1,0 +1,4 @@
+[
+	{ "id": "s1/42", "headline": "Build finished", "result": "All 12 tests pass.", "urgent": true },
+	{ "id": "s1/57", "headline": "Work finished", "result": "The report is written.", "urgent": false }
+]
