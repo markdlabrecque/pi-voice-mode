@@ -1,0 +1,10 @@
+{
+	"$schema": "https://json-schema.org/draft/2020-12/schema",
+	"$comment": "MADE UP: written by hand in pi-voice-mode as a stand-in for protocol/schemas/discovery.schema.json in markdlabrecque/converse (PR #158); replace with a copy of that file.",
+	"title": "GET <base>/converse body",
+	"type": "object",
+	"required": ["version"],
+	"properties": {
+		"version": { "const": 1 }
+	}
+}
