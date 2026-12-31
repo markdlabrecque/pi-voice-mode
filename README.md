@@ -33,3 +33,34 @@ recreate the container.
 - The call ends when you leave the session, and needs the page on screen.
 - Every call's first message carries a short request for spoken-style answers.
 - Use headphones if the agent hears itself.
+
+## Converse
+
+The plugin also offers an OpenAI-compatible chat endpoint (non-streaming), so a
+[Converse](https://github.com/markdlabrecque/converse) conversation, from CarPlay too, talks to one chosen session:
+
+```
+POST /x/mark.voice/v1/chat/completions
+Authorization: Bearer <CONVERSE_KEY>
+```
+
+It is off until `~/.local/share/pi-voice-mode/.env` holds both settings (`PI_VOICE_MODE_DIR` names another folder,
+for tests). The file is read at each request:
+
+```sh
+mkdir -p ~/.local/share/pi-voice-mode && cd ~/.local/share/pi-voice-mode
+(umask 077; echo "CONVERSE_KEY=$(head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n')" > .env)
+echo "CONVERSE_SESSION=<the id of the session that takes the calls>" >> .env
+```
+
+The key grants agent work on your Pi: anyone holding it can have that session's agent act for you. Keep it secret.
+
+- Only the newest user message is sent, as a message from Converse to the session's main conversation, with a line
+  asking for brief spoken-style answers, long work delegated and reported when it finishes. It waits for the agent's
+  answer to that message and returns its text.
+- One request at a time. A closed request, or one with no answer in 600 seconds, withdraws its message if still
+  queued, or stops the run that holds it. Sessions the agent started go on.
+- Status codes: 401 a wrong or missing key; 503 no key or session set; 400 a bad body (at most 20 MiB) or no user
+  message; 409 another request is being answered; 502 the session gave no answer, was stopped or ended; 504 no answer
+  in 600 seconds. Errors carry OpenAI's `{ "error": { "message", "type", "code" } }`.
+- A Converse server on another machine needs the Pi reachable on a host name Pi Roam allows.

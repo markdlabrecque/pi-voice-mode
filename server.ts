@@ -16,9 +16,10 @@ import {
 	type PiRoamPrincipal,
 	type Watchable,
 } from "@earendil-works/pi-roam/v1";
-import { Http, WebSocket, type WebSocketHandle } from "@earendil-works/pi-roam/v1/server";
+import { Http, ServerRuntime, WebSocket, type WebSocketHandle } from "@earendil-works/pi-roam/v1/server";
 import { SignIns } from "@earendil-works/pi-roam/v1/server/sign-in";
 import { Speech } from "./contract.ts";
+import { CHAT_PATH, converse } from "./converse.ts";
 import { messages } from "./messages.ts";
 import { voicePlugin } from "./plugin.ts";
 import { CLOSE_NOT_CONFIGURED, CLOSE_UNAVAILABLE } from "./protocol.ts";
@@ -53,7 +54,16 @@ export default defineFacet((host) => {
 		{ admit: admitPerson },
 	);
 	contribute(host, voicePlugin.id("relay"), (self) => {
-		self.contribute(Http, { sockets: { [PATH]: (page, _request, ctx) => relay(page, ctx as Ctx<PiRoamPrincipal>) } });
+		const runtime = self.registry(ServerRuntime);
+		self.contribute(Http, {
+			sockets: { [PATH]: (page, _request, ctx) => relay(page, ctx as Ctx<PiRoamPrincipal>) },
+			routes: {
+				[`POST ${CHAT_PATH}`]: {
+					public: true,
+					handler: (request, ctx) => converse(runtime.value.host, request, ctx),
+				},
+			},
+		});
 	});
 });
 
