@@ -4,7 +4,7 @@
 // events with status lines, checked against the Converse protocol's schemas, the discovery route, the choices route
 // and the line a picked choice adds.
 import assert from "node:assert/strict";
-import { cp, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, it } from "node:test";
@@ -214,6 +214,36 @@ describe("Converse's chat endpoint", () => {
 		assert.ok(inputs[0]!.includes(SPOKEN), inputs[0]);
 		assert.ok(inputs[0]!.includes("What is new?"), inputs[0]);
 		assert.ok(!inputs[0]!.includes("An old question."), inputs[0]);
+	});
+
+	it("ignores a leftover NEWS_KEY and outside.json: the message goes alone, the file stays, the old route is gone", async () => {
+		const chosen = await session(["Noted."]);
+		const newsKey = "news-key-0123456789";
+		await writeEnv(`CONVERSE_KEY=${KEY}\nCONVERSE_SESSION=${chosen}\nNEWS_KEY=${newsKey}\n`);
+		const leftover = join(dir, "outside.json");
+		const stored = `${JSON.stringify({ items: [{ id: "outside/1", headline: "Red", result: "x", urgent: true }] })}\n`;
+		await writeFile(leftover, stored);
+		try {
+			const response = await post("Anything new?");
+			assert.equal(response.status, 200);
+			await response.json();
+			const view = await viewOf(chosen, (now) => now.entries.some((entry) => entry.kind === "pi.harness.input"));
+			const inputs = view.entries.filter((entry) => entry.kind === "pi.harness.input").map(textOf);
+			assert.equal(inputs.length, 1);
+			// The harness puts its sender tag first; what this plugin sent follows it whole.
+			assert.equal(inputs[0]!.replace(/^<sender [^>]*\/>/, ""), `${SPOKEN}\n\nAnything new?`);
+			assert.equal(await readFile(leftover, "utf8"), stored);
+			const old = await fetch(`http://127.0.0.1:${t.port}/x/mark.voice/converse/news`, {
+				method: "POST",
+				headers: { authorization: `Bearer ${newsKey}`, "content-type": "application/json" },
+				body: JSON.stringify({ headline: "Red", result: "x", urgent: true }),
+			});
+			await old.arrayBuffer();
+			assert.notEqual(old.status, 202);
+			assert.equal(await readFile(leftover, "utf8"), stored);
+		} finally {
+			await rm(leftover, { force: true });
+		}
 	});
 
 	it("refuses a wrong key and no key with 401", async () => {

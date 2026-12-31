@@ -23,7 +23,6 @@ import { Speech } from "./contract.ts";
 import { CHAT_PATH, converse, DISCOVERY_PATH, discovery } from "./converse.ts";
 import { ACK_PATH, ack, EVENTS_PATH, events } from "./events.ts";
 import { messages } from "./messages.ts";
-import { intake, OUTSIDE_PATH } from "./outside.ts";
 import { voicePlugin } from "./plugin.ts";
 import { CLOSE_NOT_CONFIGURED, CLOSE_UNAVAILABLE } from "./protocol.ts";
 
@@ -75,7 +74,6 @@ export default defineFacet((host) => {
 					handler: (request, ctx) => events(runtime.value.host, request, ctx),
 				},
 				[`POST ${ACK_PATH}`]: { public: true, handler: (request, ctx) => ack(runtime.value.host, request, ctx) },
-				[`POST ${OUTSIDE_PATH}`]: { public: true, handler: (request) => intake(request) },
 			},
 		});
 	});

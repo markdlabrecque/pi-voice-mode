@@ -15,11 +15,6 @@ export const NEWS_LINE =
 export const HEADLINE_MAX = 80;
 export const RESULT_MAX_BYTES = 16_384;
 export const PENDING_MAX = 20;
-/** Outside news (`outside.ts`): the queue, the items and bytes added to one message, and the body cap. */
-export const OUTSIDE_MAX = 20;
-export const BLOCK_ITEMS = 10;
-export const BLOCK_BYTES = 32_768;
-export const OUTSIDE_BODY_MAX = 32_768;
 export const DEFAULT_HEADLINE = "Work finished";
 export const TOO_LONG = "The result is too long to read; it is in the session.";
 

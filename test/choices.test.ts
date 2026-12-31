@@ -45,13 +45,6 @@ describe("Converse's choices", () => {
 		const line = 'The user picked the project "Garden".';
 		assert.equal(textOf("Hi", line), `${SPOKEN}\n${line}\n\nHi`);
 		assert.equal(textOf("Hi", undefined), `${SPOKEN}\n\nHi`);
-		assert.equal(textOf("Hi", undefined, undefined), `${SPOKEN}\n\nHi`);
-	});
-
-	it("puts the outside news block after SPOKEN and the line, before what was said", () => {
-		const line = 'The user picked the project "Garden".';
-		assert.equal(textOf("Hi", line, "BLOCK"), `${SPOKEN}\n${line}\n\nBLOCK\n\nHi`);
-		assert.equal(textOf("Hi", undefined, "BLOCK"), `${SPOKEN}\n\nBLOCK\n\nHi`);
 	});
 
 	it("takes the valid examples and refuses the invalid ones", async () => {
