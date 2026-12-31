@@ -36,7 +36,7 @@ recreate the container.
 
 ## Converse
 
-The plugin also offers an OpenAI-compatible chat endpoint (non-streaming), so a
+The plugin also offers an OpenAI-compatible chat endpoint, so a
 [Converse](https://github.com/markdlabrecque/converse) conversation, from CarPlay too, talks to one chosen session:
 
 ```
@@ -58,6 +58,14 @@ The key grants agent work on your Pi: anyone holding it can have that session's 
 - Only the newest user message is sent, as a message from Converse to the session's main conversation, with a line
   asking for brief spoken-style answers, long work delegated and reported when it finishes. It waits for the agent's
   answer to that message and returns its text.
+- With `"stream": true` the answer comes as server-sent events, as OpenAI streams it: a role chunk, the text as the
+  agent writes it, a `finish_reason: "stop"` chunk and `data: [DONE]`. Only the run answering this message is
+  streamed, never another one's words; a step the agent wrote before using a tool is streamed too, a blank line before
+  what follows. Between them come status lines, at most one per 15 seconds, as `event: converse.status` with
+  `data: {"text": …}`: "Working on it", "Reading files", "Running a command" or "Talking to another project", never a
+  tool's arguments, output or the agent's reasoning. A refusal comes before the stream, as without it; a failure once it
+  started ends it with the error body as a `data:` event and no `[DONE]`.
+- `GET /x/mark.voice/v1/converse` with the same key answers `{ "version": 1 }`, the Converse protocol version.
 - One request at a time. A closed request, or one with no answer in 600 seconds, withdraws its message if still
   queued, or stops the run that holds it. Sessions the agent started go on.
 - Status codes: 401 a wrong or missing key; 503 no key or session set; 400 a bad body (at most 20 MiB) or no user

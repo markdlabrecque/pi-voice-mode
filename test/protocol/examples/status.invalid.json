@@ -1,0 +1,8 @@
+[
+	{},
+	{ "text": "" },
+	{ "text": 3 },
+	{ "text": "Working on it", "detail": "sleep 60" },
+	"Working on it",
+	{ "text": "This status line is far longer than the eighty code points the protocol allows for one." }
+]

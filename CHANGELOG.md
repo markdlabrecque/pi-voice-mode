@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Converse: with `stream: true` the answer is streamed as it is written, with short `converse.status` lines (at most
+  one per 15 s) on what the agent does; `GET /x/mark.voice/v1/converse` answers the protocol version.
 - An OpenAI-compatible chat endpoint for Converse (`POST /x/mark.voice/v1/chat/completions`), guarded by a key, that
   talks to one chosen session.
 - Only "stop" (alone or in up to three words) stops the speech. Anything else said while it speaks is ignored.
